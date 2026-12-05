@@ -25,7 +25,7 @@ const PlaceOrder = lazy(() => import(/* webpackChunkName: "place-order" */ './pa
 const Orders = lazy(() => import(/* webpackChunkName: "orders" */ './pages/Orders'));
 const About = lazy(() => import(/* webpackChunkName: "about" */ './pages/About'));
 const Contact = lazy(() => import(/* webpackChunkName: "contact" */ './pages/Contact'));
-const Home = lazy(() => import(/* webpackChunkName: "home" */ './pages/Home'));
+const Home = lazy(() => import(/* webpackChunkName: "home" */ './redesign/RedesignHome'));
 const Login = lazy(() => import(/* webpackChunkName: "login" */ './pages/Login'));
 const Profile = lazy(() => import(/* webpackChunkName: "profile" */ './pages/Profile'));
 const OrderDetails = lazy(() => import(/* webpackChunkName: "order-details" */ './pages/OrderDetails'));
@@ -46,6 +46,9 @@ const BlogPost = lazy(() => import(/* webpackChunkName: "blog-post" */ './pages/
 const App = () => {
   const location = useLocation();
   const isLoginPage = location.pathname === '/login';
+  // Home is the first page re-skinned to the new UI; it renders its own dark
+  // shell (nav/dock/footer), so the legacy chrome is hidden on '/'.
+  const isHome = location.pathname === '/';
 
   // Scroll to top on every route change (fixes mobile scroll position)
   useEffect(() => {
@@ -81,7 +84,8 @@ const App = () => {
 
   return (
     <div className="app-container">
-      {/* Global Background */}
+      {/* Global Background (legacy light theme) — hidden on the dark re-skinned home */}
+      {!isHome && (
       <div className="global-background">
         <div className="absolute inset-0 bg-gradient-to-br from-orange-50/30 via-red-50/10 to-yellow-50/10"></div>
         <div className="absolute top-0 left-1/4 w-72 h-72 bg-gradient-to-r from-orange-200/15 to-red-200/15 rounded-full mix-blend-multiply filter blur-xl opacity-20 animate-pulse"></div>
@@ -90,12 +94,13 @@ const App = () => {
         <div className="absolute top-1/4 right-0 w-64 h-64 bg-gradient-to-r from-yellow-200/10 to-orange-200/10 rounded-full mix-blend-multiply filter blur-xl opacity-12 animate-pulse animation-delay-3000"></div>
         <div className="absolute bottom-1/4 left-1/2 w-56 h-56 bg-gradient-to-r from-red-200/12 to-orange-200/12 rounded-full mix-blend-multiply filter blur-xl opacity-10 animate-pulse animation-delay-1500"></div>
       </div>
+      )}
 
       {/* Main Content */}
-      <div className={`relative z-10 px-0 md:pb-0 ${isLoginPage ? 'pt-0 pb-0' : 'pt-[4.5rem] md:pt-0 pb-[6rem] md:pb-0'}`}>
+      <div className={isHome ? 'relative z-10' : `relative z-10 px-0 md:pb-0 ${isLoginPage ? 'pt-0 pb-0' : 'pt-[4.5rem] md:pt-0 pb-[6rem] md:pb-0'}`}>
         <ToastContainer />
         <PerformanceTracker />
-        <Navbar />
+        {!isHome && <Navbar />}
         <ErrorBoundary key={location.pathname}>
           <Suspense fallback={<SkeletonLoader />}>
             <Routes>
@@ -126,13 +131,15 @@ const App = () => {
               <Route path="*" element={<NotFound />} />
             </Routes>
           </Suspense>
-          {!isLoginPage && <Footer />}
+          {!isLoginPage && !isHome && <Footer />}
           <ScrollToTop />
-          <Suspense fallback={null}>
-            <Chatbot />
-            <NewsletterModal />
-            <PriceOfferModal />
-          </Suspense>
+          {!isHome && (
+            <Suspense fallback={null}>
+              <Chatbot />
+              <NewsletterModal />
+              <PriceOfferModal />
+            </Suspense>
+          )}
         </ErrorBoundary>
       </div>
     </div>

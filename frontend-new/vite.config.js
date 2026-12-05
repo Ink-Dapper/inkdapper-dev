@@ -149,7 +149,9 @@ export default defineConfig(({ mode }) => ({
       minify: true,
     }
   },
-  base: '/',
+  // Web build is served under /new on the live site (old UI stays at root).
+  // Capacitor app build keeps root base so file:// loading works.
+  base: mode === 'app' ? '/' : '/new/',
   preview: {
     port: 5174,
     strictPort: true,
