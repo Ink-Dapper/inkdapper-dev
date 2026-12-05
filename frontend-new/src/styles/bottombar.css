@@ -1,0 +1,73 @@
+/* ===== Unified bottom bar (mobile) — dock + smart-tools speed dial ===== */
+/* Only mobile; desktop keeps the top navbar. Brand orange accent. */
+
+.nbar{display:none}
+@media(max-width:900px){
+  /* NOTE: global `nav{background:#fff!important;backdrop-filter;border-bottom}` in index.css
+     targets every <nav>; we must override all three with !important here. */
+  .nbar{display:flex;position:fixed;z-index:70;align-items:center;justify-content:space-between;
+    left:max(12px,env(safe-area-inset-left,0px));right:max(12px,env(safe-area-inset-right,0px));
+    bottom:calc(12px + env(safe-area-inset-bottom,0px));
+    gap:3px;padding:7px 9px;border-radius:26px;
+    background:linear-gradient(180deg,#24242c 0%,#17171d 55%,#121217 100%)!important;
+    backdrop-filter:none!important;border-bottom:none!important;
+    border:1px solid rgba(255,255,255,.1);
+    box-shadow:0 22px 50px -14px rgba(0,0,0,.82),0 6px 16px -3px rgba(0,0,0,.55),
+      inset 0 1px 0 rgba(255,255,255,.14),inset 0 -1px 0 rgba(0,0,0,.5)}
+  .nbar-btn{flex:1 1 0;min-width:0;height:54px;border:none;background:transparent;cursor:pointer;
+    position:relative;display:grid;place-items:center;border-radius:16px;
+    color:rgba(255,255,255,.5);transition:color .2s,transform .18s cubic-bezier(.2,.8,.2,1);
+    -webkit-tap-highlight-color:transparent;padding:0;text-decoration:none}
+  .nbar-btn svg{width:24px;height:24px;position:relative;z-index:1;transition:transform .2s cubic-bezier(.2,.8,.2,1)}
+  .nbar-btn:active{transform:scale(.9)}
+  .nbar-btn:not(.on):active svg{transform:scale(.88)}
+  .nbar-btn.on{color:#fff}
+  .nbar-btn.on::before{content:"";position:absolute;left:50%;top:50%;width:44px;height:44px;
+    transform:translate(-50%,-50%);border-radius:50%;z-index:0;
+    background:linear-gradient(145deg,#f97316,#f59e0b);
+    box-shadow:0 4px 13px -4px rgba(249,115,22,.55),inset 0 1px 0 rgba(255,255,255,.3)}
+  .nbar-btn.on svg{stroke-width:2;transform:translateY(-1px)}
+  /* badge */
+  .nbar-badge{position:absolute;top:7px;left:calc(50% + 8px);min-width:17px;height:17px;padding:0 4px;
+    border-radius:99px;background:#f97316;color:#fff;font:700 10px/17px system-ui,sans-serif;
+    text-align:center;z-index:2;border:2px solid #17171d}
+  /* divider before tools */
+  .nbar-sep{flex:0 0 1px;align-self:center;width:1px;height:26px;margin:0 4px;
+    background:linear-gradient(180deg,transparent,rgba(255,255,255,.17),transparent)}
+  /* tools launcher */
+  .nbar-tools{color:#f97316}
+  .nbar-tools .nbar-dot{position:absolute;top:9px;left:calc(50% + 6px);width:9px;height:9px;border-radius:50%;
+    background:#39d98a;border:2px solid #17171d;z-index:2;transition:opacity .2s}
+  .nbar-tools .ic-close{position:absolute;opacity:0;transform:rotate(-90deg) scale(.6);transition:opacity .25s,transform .35s cubic-bezier(.2,.8,.2,1)}
+  .nbar-tools .ic-open{transition:opacity .25s,transform .35s cubic-bezier(.2,.8,.2,1)}
+  .nbar.open .nbar-tools{background:color-mix(in srgb,#f97316 15%,transparent);
+    box-shadow:inset 0 0 0 1px color-mix(in srgb,#f97316 45%,transparent)}
+  .nbar.open .nbar-tools .ic-open{opacity:0;transform:rotate(90deg) scale(.6)}
+  .nbar.open .nbar-tools .ic-close{opacity:1;transform:none}
+  .nbar.open .nbar-tools .nbar-dot{opacity:0}
+
+  /* revealed speed-dial actions (chat + ai designer) */
+  .nbar-fab{position:fixed;z-index:69;right:20px;width:52px;height:52px;border-radius:50%;
+    display:grid;place-items:center;cursor:pointer;border:none;color:#fff;
+    opacity:0;visibility:hidden;transform:translateY(14px) scale(.6);pointer-events:none;
+    transition:opacity .28s,transform .35s cubic-bezier(.2,.8,.2,1),visibility .28s;
+    box-shadow:0 10px 26px -8px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.2)}
+  .nbar-fab svg{width:23px;height:23px}
+  .nbar-fab.chat{bottom:calc(150px + env(safe-area-inset-bottom,0px));background:linear-gradient(145deg,#f97316,#f59e0b)}
+  .nbar-fab.ai{bottom:calc(210px + env(safe-area-inset-bottom,0px));background:#1b1b22;color:#f97316;border:1px solid rgba(249,115,22,.5)}
+  .nbar-fab .fab-lab{position:absolute;right:62px;white-space:nowrap;font:700 12px/1 system-ui,sans-serif;
+    color:#e2e8f0;background:rgba(20,20,26,.92);padding:7px 11px;border-radius:9px;border:1px solid rgba(255,255,255,.1)}
+  body.nbar-open .nbar-fab{opacity:1;visibility:visible;transform:none;pointer-events:auto}
+  body.nbar-open .nbar-fab.chat{transition-delay:.03s}
+  body.nbar-open .nbar-fab.ai{transition-delay:.09s}
+
+  /* give page content room so the bar never covers the footer */
+  .nbar-spacer{height:calc(84px + env(safe-area-inset-bottom,0px))}
+
+  /* the unified bar's star already opens Chat on mobile — hide the old
+     floating Chatbot launcher here so the two don't stack/overlap */
+  .ink-chat-launcher{display:none!important}
+}
+@media(prefers-reduced-motion:reduce){
+  .nbar-btn,.nbar-fab,.nbar-tools svg{transition:none!important}
+}

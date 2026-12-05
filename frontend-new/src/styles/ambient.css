@@ -1,0 +1,94 @@
+/* ===== Adaptive Ambient — weather · season · time-of-day (frontend-new) ===== */
+/* Scoped under :root data attributes set by AmbientProvider. Accent follows the
+   brand orange (#f97316 / #f59e0b). Hero sky auto-follows; manual control on Profile. */
+
+:root{--amb-sk1:#f97316;--amb-sk2:#f59e0b;--amb-skop:.40}
+:root[data-phase="dawn"]   {--amb-sk1:#ff6f91;--amb-sk2:#ffb86b;--amb-skop:.38}
+:root[data-phase="morning"]{--amb-sk1:#ffcf6b;--amb-sk2:#ff9a4d;--amb-skop:.40}
+:root[data-phase="noon"]   {--amb-sk1:#9fe8ff;--amb-sk2:#cfe6ff;--amb-skop:.32}
+:root[data-phase="evening"]{--amb-sk1:#f97316;--amb-sk2:#f59e0b;--amb-skop:.48}
+:root[data-phase="night"]  {--amb-sk1:#5a6bff;--amb-sk2:#9a5cff;--amb-skop:.30}
+
+/* host must be position:relative; overflow:hidden */
+.amb-layer{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:0}
+.amb-sky{position:absolute;inset:0;pointer-events:none;
+  background:
+    radial-gradient(130% 80% at 72% -14%, color-mix(in srgb,var(--amb-sk1) 100%,transparent) 0%, transparent 60%),
+    radial-gradient(120% 70% at 18% -8%, color-mix(in srgb,var(--amb-sk2) 100%,transparent) 0%, transparent 55%);
+  opacity:var(--amb-skop);mix-blend-mode:screen;transition:opacity 1.2s ease, background 1.2s ease}
+
+.amb-wx{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.amb-wx>div{position:absolute;inset:0;opacity:0;transition:opacity 1.3s ease}
+
+.amb-stars{animation:ambtwinkle 5.5s ease-in-out infinite}
+.amb-stars i{position:absolute;top:0;left:0;width:2px;height:2px;border-radius:50%;background:#fff;box-shadow:var(--amb-stars,none)}
+@keyframes ambtwinkle{0%,100%{opacity:.85}50%{opacity:.45}}
+
+.amb-rays{background:
+  conic-gradient(from 200deg at 74% -6%,
+   transparent 0deg, color-mix(in srgb,var(--amb-sk2) 55%,transparent) 10deg, transparent 22deg,
+   transparent 30deg, color-mix(in srgb,var(--amb-sk1) 42%,transparent) 42deg, transparent 56deg,
+   transparent 70deg, color-mix(in srgb,var(--amb-sk2) 40%,transparent) 82deg, transparent 96deg);
+  mix-blend-mode:screen;filter:blur(2px);animation:ambrays 14s ease-in-out infinite}
+@keyframes ambrays{0%,100%{opacity:.7;transform:rotate(-2deg)}50%{opacity:.4;transform:rotate(2deg)}}
+
+.amb-cloud{background:radial-gradient(60% 60% at 50% 50%, rgba(220,224,235,.22), transparent 70%);filter:blur(6px)}
+.amb-cloud.c1{width:60%;height:38%;left:-20%;top:4%;animation:ambcloud 46s linear infinite}
+.amb-cloud.c2{width:46%;height:30%;left:-30%;top:22%;opacity:0;animation:ambcloud2 62s linear infinite}
+@keyframes ambcloud{from{transform:translateX(0)}to{transform:translateX(220%)}}
+@keyframes ambcloud2{from{transform:translateX(0)}to{transform:translateX(260%)}}
+
+.amb-rain{background:repeating-linear-gradient(104deg,
+   transparent 0 7px, rgba(180,205,230,0) 7px 8px, rgba(180,205,230,.32) 8px 9px, transparent 9px 16px);
+  background-size:auto 60px;animation:ambrain .55s linear infinite}
+@keyframes ambrain{from{background-position:0 0}to{background-position:-14px 60px}}
+
+.amb-mist{background:linear-gradient(0deg, rgba(190,196,210,.16), transparent 42%),
+   radial-gradient(120% 50% at 50% 100%, rgba(200,206,220,.14), transparent 70%);
+  animation:ambmist 20s ease-in-out infinite}
+@keyframes ambmist{0%,100%{opacity:.85;transform:translateY(0)}50%{opacity:1;transform:translateY(-6px)}}
+
+:root[data-phase="night"] .amb-stars{opacity:1}
+:root[data-weather="clear"][data-phase="dawn"]    .amb-rays,
+:root[data-weather="clear"][data-phase="morning"] .amb-rays,
+:root[data-weather="clear"][data-phase="noon"]    .amb-rays,
+:root[data-weather="clear"][data-phase="evening"] .amb-rays{opacity:.7}
+:root[data-weather="clouds"] .amb-cloud,
+:root[data-weather="rain"]   .amb-cloud,
+:root[data-weather="mist"]   .amb-cloud{opacity:1}
+:root[data-weather="rain"] .amb-rain{opacity:.5}
+:root[data-weather="mist"] .amb-mist{opacity:1}
+
+/* ===== Ambient control card (Profile) ===== */
+.ambcard{margin:0;padding:17px 16px 15px;border-radius:20px;border:1px solid rgba(249,115,22,.18);background:rgba(255,255,255,.028);box-shadow:inset 0 1px 0 rgba(255,255,255,.05)}
+.ambcard-h{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+.ambcard-ic{width:40px;height:40px;flex:none;border-radius:50%;display:grid;place-items:center;
+  background:radial-gradient(circle at 35% 30%, color-mix(in srgb,var(--amb-sk2) 90%,transparent), color-mix(in srgb,var(--amb-sk1) 80%,#000 10%));
+  box-shadow:0 0 18px -2px color-mix(in srgb,var(--amb-sk1) 70%,transparent), inset 0 1px 0 rgba(255,255,255,.4);transition:background 1.1s ease, box-shadow 1.1s ease}
+.ambcard-ic svg{width:21px;height:21px;color:#fff;filter:drop-shadow(0 1px 1px rgba(0,0,0,.3))}
+.ambcard-ic.spin svg{animation:ambspin 26s linear infinite}
+@keyframes ambspin{to{transform:rotate(360deg)}}
+.ambcard-t{display:flex;flex-direction:column;line-height:1.2;min-width:0}
+.ambcard-t b{font-size:15px;font-weight:750;color:#e2e8f0}
+.ambcard-t i{font-style:normal;font-size:11px;color:#94a3b8;letter-spacing:.3px;text-transform:uppercase;margin-top:3px;display:inline-flex;align-items:center;gap:5px}
+.ambcard-t i::before{content:"";width:6px;height:6px;border-radius:50%;background:#58d977;box-shadow:0 0 6px #58d977;animation:amblive 2.2s ease-in-out infinite}
+@keyframes amblive{0%,100%{opacity:1}50%{opacity:.35}}
+.ambp-lab{font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:#94a3b8;margin:0 0 7px 2px}
+.ambp-row{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:13px}
+.ambp-row button{flex:1 1 auto;min-width:60px;padding:10px 6px;border-radius:12px;cursor:pointer;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.03);color:#e2e8f0;font-family:inherit;font-size:11px;font-weight:650;letter-spacing:.2px;display:flex;flex-direction:column;align-items:center;gap:5px;transition:border-color .2s,background .2s,color .2s,transform .15s}
+.ambp-row button svg{width:17px;height:17px;color:#94a3b8;transition:color .2s}
+.ambp-row button:hover{border-color:rgba(249,115,22,.5);background:rgba(255,255,255,.055)}
+.ambp-row button:active{transform:scale(.96)}
+.ambp-row button.sel{border-color:transparent;color:#fff;background:linear-gradient(145deg,#f97316,#f59e0b);box-shadow:0 6px 16px -6px rgba(249,115,22,.6)}
+.ambp-row button.sel svg{color:#fff}
+.ambp-row.locked{opacity:.5;pointer-events:none;filter:saturate(.6)}
+.ambauto{display:flex;align-items:center;gap:10px;padding:11px 12px;border-radius:13px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.1);cursor:pointer;font-size:12.5px;font-weight:600;color:#e2e8f0}
+.ambauto input{appearance:none;-webkit-appearance:none;width:36px;height:20px;border-radius:99px;background:rgba(255,255,255,.14);position:relative;cursor:pointer;flex:none;transition:background .25s}
+.ambauto input::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform .25s cubic-bezier(.2,.8,.2,1)}
+.ambauto input:checked{background:linear-gradient(90deg,#f97316,#f59e0b)}
+.ambauto input:checked::after{transform:translateX(16px)}
+.ambnote{margin:11px 2px 0;font-size:11px;line-height:1.55;color:#94a3b8}
+
+@media(prefers-reduced-motion:reduce){
+  .amb-stars,.amb-rays,.amb-cloud,.amb-rain,.amb-mist,.ambcard-ic.spin svg,.ambcard-t i::before{animation:none!important}
+}

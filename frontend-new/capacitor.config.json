@@ -1,0 +1,20 @@
+{
+  "appId": "com.inkdapper.app",
+  "appName": "Ink Dapper",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "https",
+    "hostname": "app.inkdapper.com"
+  },
+  "android": {
+    "allowMixedContent": false
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 1500,
+      "launchAutoHide": true,
+      "backgroundColor": "#000000",
+      "showSpinner": false
+    }
+  }
+}

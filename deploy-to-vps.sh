@@ -85,20 +85,43 @@ $SSH "
 "
 info "Frontend built"
 
+# ── 4a. Build frontend-new (NEW UI — served on main domain) ──────────────
+step "Building frontend-new (new UI)"
+$SSH "
+  set -e
+  cd $PROJECT_PATH/frontend-new
+  npm install
+  npm run build
+  echo 'frontend-new build OK'
+"
+info "frontend-new built"
+
+# ── 4b. AI Autopilot (server deps + dashboard build) ─────────────────────
+step "Building AI Autopilot"
+$SSH "
+  set -e
+  cd $PROJECT_PATH/automation/server
+  npm install --omit=dev
+  # Coupons used in Autopilot messages (creates only the missing ones, never edits existing)
+  cd $PROJECT_PATH/backend
+  node scripts/createAutopilotCoupons.js
+  cd $PROJECT_PATH/automation/client
+  npm install
+  npm run build
+  echo 'Autopilot build OK'
+"
+info "Autopilot built"
+
 # ── 5. Restart backend via PM2 ────────────────────────────────────────────
 step "Restarting backend (PM2)"
 $SSH "
   set -e
   cd $PROJECT_PATH
   # Start or reload using ecosystem config
-  if pm2 list | grep -q '$PM2_APP_NAME'; then
-    pm2 reload ecosystem.config.cjs --env production
-    echo 'PM2 reload OK'
-  else
-    pm2 start ecosystem.config.cjs --env production
-    pm2 save
-    echo 'PM2 start OK'
-  fi
+  # startOrReload also starts apps added later (e.g. inkdapper-autopilot)
+  pm2 startOrReload ecosystem.config.cjs --env production
+  pm2 save
+  echo 'PM2 start/reload OK'
 "
 info "Backend restarted"
 
@@ -106,6 +129,16 @@ info "Backend restarted"
 step "Reloading nginx"
 $SSH "sudo nginx -t && sudo systemctl reload nginx"
 info "Nginx reloaded"
+
+# ── 6b. AI Autopilot domain (first deploy only: nginx site + HTTPS) ───────
+step "AI Autopilot domain"
+$SSH "
+  if [ -e /etc/nginx/sites-enabled/autopilot.inkdapper.com.conf ]; then
+    echo 'autopilot.inkdapper.com already set up'
+  else
+    cd $PROJECT_PATH && sudo bash scripts/setup-vps-autopilot.sh
+  fi
+" || warn "Autopilot domain setup did not finish — add DNS for autopilot.inkdapper.com, then run: sudo bash scripts/setup-vps-autopilot.sh"
 
 # ── 7. Health checks ──────────────────────────────────────────────────────
 step "Running health checks"
@@ -119,6 +152,14 @@ if [ "$API_RESP" = "200" ]; then
   info "API is healthy (HTTP $API_RESP)"
 else
   warn "API returned HTTP $API_RESP — check PM2 logs on the VPS"
+fi
+
+info "Checking AI Autopilot..."
+AP_RESP=$(curl -s -o /dev/null -w "%{http_code}" https://autopilot.inkdapper.com/api/health)
+if [ "$AP_RESP" = "200" ]; then
+  info "Autopilot is healthy (HTTP $AP_RESP)"
+else
+  warn "Autopilot returned HTTP $AP_RESP — check: pm2 logs inkdapper-autopilot"
 fi
 
 info "Checking storage endpoint..."
@@ -139,6 +180,7 @@ echo "  Site       : https://www.inkdapper.com"
 echo "  Admin      : https://admin.inkdapper.com"
 echo "  API        : https://api.inkdapper.com"
 echo "  Storage    : https://storage.inkdapper.com"
+echo "  Autopilot  : https://autopilot.inkdapper.com"
 echo ""
 echo "  PM2 status : $SSH 'pm2 status'"
 echo "  PM2 logs   : $SSH 'pm2 logs $PM2_APP_NAME --lines 50'"
