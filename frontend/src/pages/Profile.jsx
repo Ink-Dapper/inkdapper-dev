@@ -5,6 +5,7 @@ import { ShopContext } from '../context/ShopContext'
 import { storageUrl, avatarProxyUrl } from '../utils/storageUrl'
 import ProfileListItems from '../components/ProfileListItems'
 import CreditPoints from '../components/CreditPoints'
+import ReferralCard from '../components/ReferralCard'
 import {
   User, Mail, Phone, Lock, MapPin, Bell, ShoppingBag,
   Heart, Star, Camera, Save, Eye, EyeOff, Key, Plus,
@@ -199,6 +200,9 @@ const Overview = ({ user, orderCount, creditPoints, wishlistCount, cartCount }) 
 
       {/* Credit Points full card */}
       <Card className="p-6 sm:p-8"><CreditPoints /></Card>
+
+      {/* Refer & Earn */}
+      <ReferralCard />
 
       {/* Quick Actions */}
       <Card className="p-6 sm:p-8">

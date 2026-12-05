@@ -5,19 +5,24 @@ import { copyFileSync } from 'fs';
 import { resolve } from 'path';
 
 // https://vitejs.dev/config/
-export default defineConfig({
+// `vite build --mode app` = Capacitor (Android/iOS) build. It skips the
+// .gz/.br copies: they are only for nginx, and Android's asset merger treats
+// `x.js.gz` as a duplicate of `x.js` and fails the build.
+export default defineConfig(({ mode }) => ({
   plugins: [
     react(),
-    compression({
-      algorithm: 'gzip',
-      exclude: [/\.(br)$/, /\.(gz)$/],
-      threshold: 1024,
-    }),
-    compression({
-      algorithm: 'brotliCompress',
-      exclude: [/\.(br)$/, /\.(gz)$/],
-      threshold: 1024,
-    }),
+    ...(mode === 'app' ? [] : [
+      compression({
+        algorithm: 'gzip',
+        exclude: [/\.(br)$/, /\.(gz)$/],
+        threshold: 1024,
+      }),
+      compression({
+        algorithm: 'brotliCompress',
+        exclude: [/\.(br)$/, /\.(gz)$/],
+        threshold: 1024,
+      }),
+    ]),
     // imagetools disabled — import is missing; re-enable after adding:
     // import imagetools from 'vite-imagetools'
     // imagetools({
@@ -150,4 +155,4 @@ export default defineConfig({
     strictPort: true,
     host: true,
   },
-});
+}));

@@ -61,10 +61,20 @@ if errorlevel 1 (
     exit /b 1
 )
 
-REM Restart backend with PM2
+REM Build AI Autopilot (server deps + dashboard) and make sure its coupons exist
 echo.
-echo [6/6] Restarting backend (PM2)...
-ssh %VPS_USER%@%VPS_HOST% "cd %PROJECT_PATH% && (pm2 describe %PM2_APP% > /dev/null 2>&1 && pm2 reload %PM2_APP% --update-env || (pm2 start ecosystem.config.cjs --env production && pm2 save)) && echo PM2 OK"
+echo [5b/6] Building AI Autopilot...
+ssh %VPS_USER%@%VPS_HOST% "cd %PROJECT_PATH%/automation/server && npm install --omit=dev && cd %PROJECT_PATH%/backend && node scripts/createAutopilotCoupons.js && cd %PROJECT_PATH%/automation/client && npm install && npm run build && echo AUTOPILOT BUILD OK"
+if errorlevel 1 (
+    echo ERROR: Autopilot build failed.
+    pause
+    exit /b 1
+)
+
+REM Restart backend + Autopilot with PM2 (startOrReload also starts newly added apps)
+echo.
+echo [6/6] Restarting backend + Autopilot (PM2)...
+ssh %VPS_USER%@%VPS_HOST% "cd %PROJECT_PATH% && pm2 startOrReload ecosystem.config.cjs --env production --update-env && pm2 save && echo PM2 OK"
 
 REM Health check
 echo.
@@ -72,12 +82,15 @@ echo Checking API health...
 timeout /t 4 /nobreak > nul
 curl -s -o nul -w "API HTTP status: %%{http_code}" https://api.inkdapper.com/api/test
 echo.
+curl -s -o nul -w "Autopilot HTTP status: %%{http_code}" https://autopilot.inkdapper.com/api/health
+echo.
 
 echo.
 echo ==== Deployment complete! ====
 echo   Site  : https://www.inkdapper.com
 echo   Admin : https://admin.inkdapper.com
 echo   API   : https://api.inkdapper.com
+echo   Autopilot : https://autopilot.inkdapper.com  (Admin - AI Autopilot)
 echo.
 echo   Logs  : ssh %VPS_USER%@%VPS_HOST% "pm2 logs %PM2_APP% --lines 50"
 echo.

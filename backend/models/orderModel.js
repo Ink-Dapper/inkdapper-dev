@@ -14,7 +14,8 @@ const orderSchema = new mongoose.Schema({
     expectedDeliveryDate: { type: Date},
     returnOrderStatus: {type: String, default: 'Order Placed'},
     returnReason: {type: String},
-    cancelReason: {type: String}
+    cancelReason: {type: String},
+    couponCode: {type: String, default: ''}
 })
 
 const orderModel = mongoose.models.order || mongoose.model('order', orderSchema)

@@ -409,26 +409,78 @@ const AIDesigner = () => {
     }
   };
 
+  // Direct, un-watermarked download used as a fallback if canvas compositing fails.
+  const directDownload = (href) => {
+    const a = document.createElement("a");
+    a.href = href;
+    a.download = `inkdapper-design-${Date.now()}.png`;
+    a.click();
+  };
+
   const handleDownload = async () => {
     if (!activeDesign) return;
-    if (designMode === "upload" && uploadedImage) {
-      const a = document.createElement("a");
-      a.href = uploadedImage;
-      a.download = `inkdapper-design-${Date.now()}.png`;
-      a.click();
-      return;
-    }
+    let objectUrl;
     try {
-      const res = await fetch(generatedImage);
+      // Fetch the design as a blob first. A blob object URL is same-origin, so
+      // the canvas is not tainted even when the design came from remote storage.
+      const res = await fetch(activeDesign);
       const blob = await res.blob();
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `inkdapper-design-${Date.now()}.png`;
-      a.click();
-      URL.revokeObjectURL(url);
+      objectUrl = URL.createObjectURL(blob);
+
+      const img = await new Promise((resolve, reject) => {
+        const im = new Image();
+        im.onload = () => resolve(im);
+        im.onerror = reject;
+        im.src = objectUrl;
+      });
+
+      const canvas = document.createElement("canvas");
+      canvas.width = img.naturalWidth || 1024;
+      canvas.height = img.naturalHeight || 1024;
+      const ctx = canvas.getContext("2d");
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+      // Watermark: "inkdapper.com" on a subtle strip, bottom-right.
+      const pad = Math.max(14, Math.round(canvas.width * 0.022));
+      const fontSize = Math.max(16, Math.round(canvas.width * 0.03));
+      const text = "inkdapper.com";
+      ctx.font = `700 ${fontSize}px 'Bebas Neue', Arial, sans-serif`;
+      ctx.textBaseline = "alphabetic";
+      const textW = ctx.measureText(text).width;
+      const boxW = textW + pad * 1.4;
+      const boxH = fontSize + pad * 0.7;
+      const x = canvas.width - boxW - pad * 0.6;
+      const y = canvas.height - boxH - pad * 0.6;
+
+      ctx.fillStyle = "rgba(13,13,14,0.55)";
+      ctx.beginPath();
+      const r = boxH * 0.3;
+      ctx.moveTo(x + r, y);
+      ctx.arcTo(x + boxW, y, x + boxW, y + boxH, r);
+      ctx.arcTo(x + boxW, y + boxH, x, y + boxH, r);
+      ctx.arcTo(x, y + boxH, x, y, r);
+      ctx.arcTo(x, y, x + boxW, y, r);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = "#f97316";
+      ctx.fillText(text, x + pad * 0.7, y + boxH - pad * 0.45);
+
+      const outBlob = await new Promise((resolve, reject) =>
+        canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("toBlob failed"))), "image/png")
+      );
+      const outUrl = URL.createObjectURL(outBlob);
+      directDownload(outUrl);
+      URL.revokeObjectURL(outUrl);
     } catch {
-      toast.error("Download failed. Try right-clicking the image.");
+      // Fall back to a plain download so the user always gets their design.
+      try {
+        directDownload(designMode === "upload" && uploadedImage ? uploadedImage : generatedImage);
+      } catch {
+        toast.error("Download failed. Try right-clicking the image.");
+      }
+    } finally {
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
     }
   };
 

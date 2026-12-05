@@ -5,10 +5,83 @@ import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import nodemailer from 'nodemailer';
 import { uploadFile, deleteFile } from "../services/storageService.js";
+import { emitAutopilotEvent } from "../services/autopilot.js";
 
 const createToken = (id) => {
   const jwtSecret = process.env.JWT_SECRET || 'default_jwt_secret_for_development';
   return jwt.sign({ id }, jwtSecret);
+};
+
+// Points credited to BOTH the referrer and the new friend once the friend
+// completes their first order. Override with REFERRAL_REWARD_POINTS in .env.
+const REFERRAL_REWARD_POINTS = Number(process.env.REFERRAL_REWARD_POINTS) || 100;
+
+// Generate a short, readable, unique referral code (e.g. "INK7F3K9Q").
+const generateUniqueReferralCode = async () => {
+  for (let attempt = 0; attempt < 6; attempt++) {
+    const random = Math.random().toString(36).slice(2, 8).toUpperCase();
+    const code = `INK${random}`;
+    const exists = await userModel.exists({ referralCode: code });
+    if (!exists) return code;
+  }
+  // Extremely unlikely fallback: append a timestamp fragment.
+  return `INK${Date.now().toString(36).toUpperCase().slice(-6)}`;
+};
+
+// Credits the referral reward to both the new customer and their referrer,
+// but only once, after the customer's first completed order. Safe to call on
+// every order: it no-ops if there is no referrer or the reward was already paid.
+// Never throws — order placement must never fail because of referral logic.
+const rewardReferralIfEligible = async (userId) => {
+  try {
+    const user = await userModel.findById(userId);
+    if (!user || !user.referredBy || user.referralRewarded) return;
+
+    const referrer = await userModel.findOne({ referralCode: user.referredBy });
+    if (!referrer) {
+      // Referrer no longer exists; mark as handled so we don't retry forever.
+      user.referralRewarded = true;
+      await user.save();
+      return;
+    }
+
+    // Credit both sides and mark the reward as paid.
+    user.referralRewarded = true;
+    user.creditPoints = (user.creditPoints || 0) + REFERRAL_REWARD_POINTS;
+    await user.save();
+
+    referrer.creditPoints = (referrer.creditPoints || 0) + REFERRAL_REWARD_POINTS;
+    referrer.referralCount = (referrer.referralCount || 0) + 1;
+    await referrer.save();
+  } catch (error) {
+    console.error("Referral reward error (ignored):", error.message);
+  }
+};
+
+// Returns the logged-in user's referral code, how many friends they referred,
+// and the reward value. Used by the Profile "Refer & Earn" section.
+const getReferralInfo = async (req, res) => {
+  try {
+    const userId = req.body.userId;
+    let user = await userModel.findById(userId);
+    if (!user) return res.json({ success: false, message: "User not found" });
+
+    // Back-fill a code for accounts created before the referral program existed.
+    if (!user.referralCode) {
+      user.referralCode = await generateUniqueReferralCode();
+      await user.save();
+    }
+
+    res.json({
+      success: true,
+      referralCode: user.referralCode,
+      referralCount: user.referralCount || 0,
+      rewardPoints: REFERRAL_REWARD_POINTS,
+    });
+  } catch (error) {
+    console.log(error);
+    res.json({ success: false, message: error.message });
+  }
 };
 
 const transporter = nodemailer.createTransport({
@@ -122,14 +195,29 @@ const registerUser = async (req, res) => {
     const salt = await bcrypt.genSalt(10);
     const hashedPassword = await bcrypt.hash(password, salt);
 
+    // Generate a unique referral code for the new user.
+    const referralCode = await generateUniqueReferralCode();
+
+    // If the signup carried a valid referral code, remember who referred them.
+    let referredBy = '';
+    const incomingRef = (req.body.referralCode || '').trim().toUpperCase();
+    if (incomingRef) {
+      const referrer = await userModel.findOne({ referralCode: incomingRef });
+      // Cannot refer yourself; referrer must exist.
+      if (referrer) referredBy = incomingRef;
+    }
+
     const newUser = new userModel({
       name,
       email,
       phone,
       password: hashedPassword,
+      referralCode,
+      referredBy,
     });
 
     const user = await newUser.save();
+    emitAutopilotEvent("user.registered", { userId: String(user._id), referred: Boolean(referredBy) });
 
     const token = createToken(user._id);
 
@@ -362,4 +450,4 @@ const getSavedAddresses = async (req, res) => {
   }
 }
 
-export { loginUser, registerUser, adminLogin, profileUser, checkPhone, usersList, sendResetCode, resetPassword, updateProfile, saveAddress, getSavedAddresses };
+export { loginUser, registerUser, adminLogin, profileUser, checkPhone, usersList, sendResetCode, resetPassword, updateProfile, saveAddress, getSavedAddresses, getReferralInfo, rewardReferralIfEligible };

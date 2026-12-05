@@ -10,6 +10,7 @@ import NotFound from './pages/NotFound';
 import { setupGlobalErrorHandling } from './utils/errorHandler';
 import ErrorBoundary from './components/ErrorBoundary';
 import PerformanceTracker from './components/PerformanceTracker';
+import { trackPageView } from './utils/analytics';
 
 // Lazy load modals
 const NewsletterModal = lazy(() => import('./components/NewsletterModal'));
@@ -38,6 +39,9 @@ const ShippingAndDelivery = lazy(() => import(/* webpackChunkName: "shipping" */
 const ChatbotPage = lazy(() => import(/* webpackChunkName: "chatbot" */ './pages/ChatbotPage'));
 const JobExplore = lazy(() => import(/* webpackChunkName: "job-explore" */ './pages/JobExplore'));
 const AIDesigner = lazy(() => import(/* webpackChunkName: "ai-designer" */ './pages/AIDesigner'));
+const BulkOrder = lazy(() => import(/* webpackChunkName: "bulk-order" */ './pages/BulkOrder'));
+const Blog = lazy(() => import(/* webpackChunkName: "blog" */ './pages/Blog'));
+const BlogPost = lazy(() => import(/* webpackChunkName: "blog-post" */ './pages/BlogPost'));
 
 const App = () => {
   const location = useLocation();
@@ -48,6 +52,8 @@ const App = () => {
     window.scrollTo(0, 0);
     document.documentElement.scrollTop = 0;
     document.body.scrollTop = 0;
+    // Record a page view for the new route (no-op unless analytics IDs are set).
+    trackPageView(location.pathname);
   }, [location.pathname]);
 
   // Initialize global error handling
@@ -114,6 +120,9 @@ const App = () => {
               <Route path="/chatbot" element={<ChatbotPage />} />
               <Route path="/jobs" element={<JobExplore />} />
               <Route path="/ai-designer" element={<AIDesigner />} />
+              <Route path="/bulk" element={<BulkOrder />} />
+              <Route path="/blog" element={<Blog />} />
+              <Route path="/blog/:slug" element={<BlogPost />} />
               <Route path="*" element={<NotFound />} />
             </Routes>
           </Suspense>

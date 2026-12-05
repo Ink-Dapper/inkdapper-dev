@@ -22,6 +22,7 @@ const PAGE_TITLES = {
   '/highlighted-products': 'Highlighted Products',
   '/acid-wash-products': 'Acid Wash Products',
   '/coupons': 'Coupons',
+  '/autopilot': 'AI Autopilot',
   '/storage': 'Storage Manager',
   '/performance-reports': 'Control & Performance Reports',
   '/profile': 'My Profile',

@@ -1,6 +1,7 @@
 import productModel from "../models/productModel.js";
 import AddBannerModel from "../models/addBannerModel.js";
 import { uploadFile, deleteFile } from "../services/storageService.js";
+import { emitAutopilotEvent } from "../services/autopilot.js";
 
 // Helper function to generate slug from product name
 function slugify(text) {
@@ -92,6 +93,7 @@ const addProduct = async (req, res) => {
 
     const product = new productModel(productData);
     await product.save();
+    emitAutopilotEvent("product.created", { productId: String(product._id) });
 
     res.json({ success: true, message: "Product Added" });
   } catch (error) {
@@ -278,6 +280,13 @@ const editProduct = async (req, res) => {
     }
 
     const updatedProduct = await productModel.findByIdAndUpdate(id, productData, { new: true });
+    if (updatedProduct && Number(updatedProduct.price) < Number(existingProduct.price)) {
+      emitAutopilotEvent("product.price_dropped", {
+        productId: String(updatedProduct._id),
+        oldPrice: Number(existingProduct.price),
+        newPrice: Number(updatedProduct.price),
+      });
+    }
     res.json({ success: true, message: "Product updated successfully", product: updatedProduct });
   } catch (error) {
     console.error(error);
@@ -316,6 +325,9 @@ const toggleSoldout = async (req, res) => {
 
     product.soldout = !product.soldout;
     await product.save();
+    if (!product.soldout) {
+      emitAutopilotEvent("product.back_in_stock", { productId: String(product._id) });
+    }
 
     res.json({ success: true, message: "Product soldout status updated", product });
   } catch (error) {
@@ -327,7 +339,10 @@ const toggleSoldout = async (req, res) => {
 // function for getting all products (for sitemap)
 const getProducts = async () => {
   try {
-    const products = await productModel.find({}, '_id updatedAt createdAt');
+    // Include `slug` and `date` so the sitemap can build canonical
+    // /product/<slug> URLs with a valid <lastmod>. The product schema has
+    // no timestamps, so `date` (ms epoch) is the reliable last-modified value.
+    const products = await productModel.find({}, '_id slug date updatedAt createdAt');
     return products;
   } catch (error) {
     console.error('Error getting products for sitemap:', error);

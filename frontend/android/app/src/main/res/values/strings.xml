@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Ink Dapper</string>
+    <string name="title_activity_main">Ink Dapper</string>
+    <string name="package_name">com.inkdapper.app</string>
+    <string name="custom_url_scheme">com.inkdapper.app</string>
+</resources>

@@ -287,7 +287,8 @@ const PlaceOrder = () => {
       const orderData = {
         address: formData,
         items: orderItems,
-        amount: getFinalAmount() + getShippingCharges() - (creditPtsVisible ? creditPoints : 0)
+        amount: getFinalAmount() + getShippingCharges() - (creditPtsVisible ? creditPoints : 0),
+        couponCode: appliedCoupon?.code || ''
       }
 
       if (creditPtsVisible) {

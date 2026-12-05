@@ -11,6 +11,21 @@ const Login = () => {
   const { token, setToken, navigate, backendUrl } = useContext(ShopContext);
   const location = useLocation();
 
+  // Capture a referral code from the signup link (?ref=INK...), remembered so
+  // it survives the email-verification round-trip before registration.
+  const referralCode = useMemo(() => {
+    try {
+      const fromUrl = new URLSearchParams(location.search).get('ref');
+      if (fromUrl) {
+        localStorage.setItem('referralCode', fromUrl.trim().toUpperCase());
+        return fromUrl.trim().toUpperCase();
+      }
+      return localStorage.getItem('referralCode') || '';
+    } catch {
+      return '';
+    }
+  }, [location.search]);
+
   // Set by redirectToLogin() when a guest tried to do something that needs an account
   // (add to cart, buy now, wishlist, checkout…). We show a hint and return them there.
   const pendingRedirect = useMemo(() => {
@@ -84,10 +99,11 @@ const Login = () => {
       } else if (currentState === 'Verify Email') {
         const response = await axios.post('/email/verify-email', { token: verificationToken, email });
         if (response.data.success) {
-          const registerResponse = await axios.post('/user/register', { name, email, password, phone });
+          const registerResponse = await axios.post('/user/register', { name, email, password, phone, referralCode });
           if (registerResponse.data.success) {
             setToken(registerResponse.data.token);
             localStorage.setItem('token', registerResponse.data.token);
+            try { localStorage.removeItem('referralCode'); } catch { /* ignore */ }
 
             // Store user information in localStorage
             localStorage.setItem('user_name', name);

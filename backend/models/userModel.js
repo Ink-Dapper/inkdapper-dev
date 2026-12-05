@@ -25,6 +25,14 @@ const userSchema = new mongoose.Schema({
     resetCode: { type: String },
     resetCodeExpiry: { type: Date },
     savedAddresses: { type: [addressSchema], default: [] },
+    // Referral program
+    referralCode: { type: String, unique: true, sparse: true },
+    referredBy: { type: String, default: '' },        // referrer's referralCode
+    referralRewarded: { type: Boolean, default: false }, // referral reward already paid?
+    referralCount: { type: Number, default: 0 },       // how many friends this user referred
+    // Abandoned-cart tracking (set whenever the cart changes)
+    cartUpdatedAt: { type: Date },
+    abandonedCartNotifiedAt: { type: Date },
     //ReturnsOrders: { type: Number, default: 0 }
 },{minimize:false})
 

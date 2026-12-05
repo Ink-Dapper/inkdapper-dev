@@ -1,5 +1,24 @@
 import Coupon from "../models/couponModel.js";
 import userModel from "../models/userModel.js";
+import productModel from "../models/productModel.js";
+
+/**
+ * Record that a coupon was used on an order (called after an order is saved).
+ * Never throws — a coupon bookkeeping problem must not fail an order.
+ */
+export const recordCouponUsage = async (code, userId, orderId) => {
+  if (!code) return;
+  try {
+    const coupon = await Coupon.findOne({ code: String(code).trim().toUpperCase() });
+    if (!coupon) return;
+    const usage = { usedAt: new Date() };
+    if (/^[a-f0-9]{24}$/i.test(String(userId))) usage.userId = userId;
+    if (orderId) usage.orderId = orderId;
+    await Coupon.updateOne({ _id: coupon._id }, { $inc: { usedCount: 1 }, $push: { usedBy: usage } });
+  } catch (err) {
+    console.error("recordCouponUsage failed:", err.message);
+  }
+};
 
 // Generate random coupon codes
 const generateCouponCode = (length = 8) => {
@@ -171,43 +190,76 @@ const testCoupon = async (req, res) => {
 // Validate and apply coupon
 const validateCoupon = async (req, res) => {
   try {
-    console.log('validateCoupon called with:', { body: req.body, userId: req.userId });
     const { code, orderAmount, productIds = [] } = req.body;
     const userId = req.userId;
 
     if (!code || !orderAmount) {
-      console.log('Missing required fields:', { code, orderAmount });
       return res.status(400).json({
         success: false,
         message: "Coupon code and order amount are required"
       });
     }
 
-    // Simple test - just check if coupon exists
-    console.log('Searching for coupon with code:', code.toUpperCase());
-    const coupon = await Coupon.findOne({ 
-      code: code.toUpperCase(),
+    const amount = Number(orderAmount) || 0;
+    const coupon = await Coupon.findOne({
+      code: String(code).trim().toUpperCase(),
       isActive: true
     });
 
     if (!coupon) {
-      console.log('Coupon not found');
       return res.status(404).json({
         success: false,
         message: "Invalid coupon code. Please check the code and try again."
       });
     }
 
-    console.log('Coupon found, returning success');
+    if (!coupon.isValid()) {
+      const now = new Date();
+      const reason = now < coupon.validFrom
+        ? "This coupon is not active yet."
+        : now > coupon.validUntil
+          ? "This coupon has expired."
+          : "This coupon has reached its usage limit.";
+      return res.status(400).json({ success: false, message: reason });
+    }
+
+    if (userId && !coupon.canBeUsedBy(userId)) {
+      return res.status(400).json({ success: false, message: "You have already used this coupon." });
+    }
+
+    if (amount < (coupon.minOrderAmount || 0)) {
+      return res.status(400).json({
+        success: false,
+        message: `Add items worth ₹${Math.ceil(coupon.minOrderAmount - amount)} more to use this coupon (minimum order ₹${coupon.minOrderAmount}).`
+      });
+    }
+
+    // Product / category restrictions (empty lists = applies to everything)
+    const hasProductRule = coupon.applicableProducts?.length > 0;
+    const hasCategoryRule = coupon.applicableCategories?.length > 0;
+    if (hasProductRule || hasCategoryRule) {
+      const ids = (Array.isArray(productIds) ? productIds : []).map(String);
+      let applies = hasProductRule && coupon.applicableProducts.some((p) => ids.includes(String(p)));
+      if (!applies && hasCategoryRule && ids.length) {
+        const validIds = ids.filter((id) => /^[a-f0-9]{24}$/i.test(id));
+        const products = await productModel.find({ _id: { $in: validIds } }).select("category subCategory");
+        applies = products.some((p) => coupon.applicableCategories.includes(p.category) || coupon.applicableCategories.includes(p.subCategory));
+      }
+      if (!applies) {
+        return res.status(400).json({ success: false, message: "This coupon is not valid for the items in your cart." });
+      }
+    }
+
+    const discountAmount = Math.round(coupon.calculateDiscount(amount));
     res.json({
       success: true,
-      message: "Coupon found successfully",
+      message: `Coupon applied — you save ₹${discountAmount}`,
       coupon: {
         code: coupon.code,
         discountType: coupon.discountType,
         discountValue: coupon.discountValue,
-        discountAmount: 100, // Test value
-        finalAmount: orderAmount - 100,
+        discountAmount,
+        finalAmount: Math.max(0, amount - discountAmount),
         description: coupon.description
       }
     });

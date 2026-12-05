@@ -18,6 +18,12 @@ admin/.env
 # Build output
 frontend/dist/
 admin/dist/
+automation/client/dist/
+
+# AI Autopilot
+automation/server/node_modules/
+automation/client/node_modules/
+automation/server/.env
 
 # Logs
 *.log

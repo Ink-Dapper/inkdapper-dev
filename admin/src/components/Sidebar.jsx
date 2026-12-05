@@ -4,6 +4,7 @@ import {
   LayoutDashboard,
   Users,
   Image,
+  Images,
   PlusCircle,
   List,
   ShoppingBag,
@@ -19,6 +20,7 @@ import {
   X,
   UserCircle,
   Settings,
+  Zap,
 } from 'lucide-react'
 import { assets } from '../assets/assets'
 
@@ -43,6 +45,7 @@ const navGroups = [
     items: [
       { to: '/add-banner', icon: Image, label: 'Add Banner' },
       { to: '/banner-list', icon: Layers, label: 'Banner List' },
+      { to: '/section-images', icon: Images, label: 'Section Images' },
     ],
   },
   {
@@ -63,6 +66,7 @@ const navGroups = [
   {
     label: 'Marketing',
     items: [
+      { to: '/autopilot', icon: Zap, label: 'AI Autopilot', badge: 'AI' },
       { to: '/coupons', icon: Tag, label: 'Coupons' },
     ],
   },
@@ -129,7 +133,7 @@ const Sidebar = ({ open, onClose }) => {
                 {group.label}
               </p>
               <div className="space-y-0.5">
-                {group.items.map(({ to, icon: Icon, label, exact }) => (
+                {group.items.map(({ to, icon: Icon, label, exact, badge }) => (
                   <NavLink
                     key={to}
                     to={to}
@@ -152,6 +156,11 @@ const Sidebar = ({ open, onClose }) => {
                           size={18}
                         />
                         {label}
+                        {badge && !isActive && (
+                          <span className="ml-auto px-1.5 py-0.5 rounded-md text-[9px] font-bold tracking-wide bg-gradient-to-r from-orange-500 to-pink-500 text-white">
+                            {badge}
+                          </span>
+                        )}
                         {isActive && (
                           <span className="ml-auto w-1.5 h-1.5 rounded-full bg-orange-400 shrink-0" />
                         )}

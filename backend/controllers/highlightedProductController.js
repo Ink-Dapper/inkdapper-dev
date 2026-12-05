@@ -42,8 +42,11 @@ const getHighlightedProducts = async (req, res) => {
       .populate('productId')
       .sort({ displayOrder: 1, date: -1 })
 
-    // Format boolean values properly
-    const formattedProducts = highlightedProducts.map(item => ({
+    // Skip highlights whose product was deleted (populate returns null),
+    // otherwise `item.productId.toObject()` throws and the whole list 500s.
+    const formattedProducts = highlightedProducts
+      .filter(item => item.productId)
+      .map(item => ({
       ...item.toObject(),
       isActive: Boolean(item.isActive),
       productId: {
@@ -68,8 +71,11 @@ const getAllHighlightedProducts = async (req, res) => {
       .populate('productId')
       .sort({ displayOrder: 1, date: -1 })
 
-    // Format boolean values properly
-    const formattedProducts = highlightedProducts.map(item => ({
+    // Skip highlights whose product was deleted (populate returns null),
+    // otherwise `item.productId.toObject()` throws and the whole list 500s.
+    const formattedProducts = highlightedProducts
+      .filter(item => item.productId)
+      .map(item => ({
       ...item.toObject(),
       isActive: Boolean(item.isActive),
       productId: {

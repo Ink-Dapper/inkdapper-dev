@@ -4,6 +4,11 @@ import nodemailer from "nodemailer";
 import dotenv from "dotenv";
 import Razorpay from "razorpay";
 import { createNotification } from "./notificationController.js";
+import { rewardReferralIfEligible } from "./userController.js";
+import { emitAutopilotEvent, orderEventPayload } from "../services/autopilot.js";
+import { recordCouponUsage } from "./couponController.js";
+
+const cleanCouponCode = (code) => String(code || "").trim().toUpperCase().slice(0, 40);
 
 // Load environment variables from .env file
 dotenv.config();
@@ -109,7 +114,7 @@ const getRazorpayInstance = () => {
 const placeOrder = async (req, res) => {
   try {
     const userId = req.userId;
-    const { items, amount, address } = req.body;
+    const { items, amount, address, couponCode } = req.body;
 
     const expectedDeliveryDate = new Date();
     expectedDeliveryDate.setDate(expectedDeliveryDate.getDate() + 7);
@@ -123,9 +128,12 @@ const placeOrder = async (req, res) => {
       payment: false,
       date: Date.now(),
       expectedDeliveryDate: expectedDeliveryDate,
+      couponCode: cleanCouponCode(couponCode),
     };
 
     const newOrder = await new orderModel(orderData).save();
+    await recordCouponUsage(newOrder.couponCode, userId, newOrder._id);
+    emitAutopilotEvent("order.placed", orderEventPayload(newOrder));
 
     await userModel.findByIdAndUpdate(userId, { cartData: {}, customData: {} });
     // Add credit points logic
@@ -133,6 +141,9 @@ const placeOrder = async (req, res) => {
     await userModel.findByIdAndUpdate(userId, {
       $inc: { creditPoints: creditPointsToAdd },
     });
+
+    // Credit referral reward on the customer's first order (safe no-op otherwise).
+    await rewardReferralIfEligible(userId);
 
     // Send email with order details
     const user = await userModel.findById(userId);
@@ -237,6 +248,7 @@ const verifyRazorpay = async (req, res) => {
       items,
       amount,
       address,
+      couponCode,
     } = req.body;
 
     if (!razorpay_order_id) {
@@ -258,9 +270,12 @@ const verifyRazorpay = async (req, res) => {
         payment: true,
         date: Date.now(),
         expectedDeliveryDate: expectedDeliveryDate,
+        couponCode: cleanCouponCode(couponCode),
       };
 
       const newOrder = await new orderModel(orderData).save();
+      await recordCouponUsage(newOrder.couponCode, userId, newOrder._id);
+      emitAutopilotEvent("order.placed", orderEventPayload(newOrder));
 
       await userModel.findByIdAndUpdate(userId, { cartData: {}, customData: {} });
 
@@ -268,6 +283,9 @@ const verifyRazorpay = async (req, res) => {
       await userModel.findByIdAndUpdate(userId, {
         $inc: { creditPoints: creditPointsToAdd },
       });
+
+      // Credit referral reward on the customer's first order (safe no-op otherwise).
+      await rewardReferralIfEligible(userId);
 
       // Send email with order details
       const user = await userModel.findById(userId);
@@ -398,8 +416,16 @@ const updateStatus = async (req, res) => {
       updateData.returnDate = returnDate;
     }
 
-    await orderModel.findByIdAndUpdate(orderId, updateData);
-    console.log(updateData.returnDate);
+    // findByIdAndUpdate returns the document as it was BEFORE the update
+    const previous = await orderModel.findByIdAndUpdate(orderId, updateData);
+    if (previous && previous.status !== status) {
+      emitAutopilotEvent("order.status_changed", {
+        orderId: String(previous._id),
+        userId: String(previous.userId),
+        status,
+        previousStatus: previous.status,
+      });
+    }
     res.json({
       success: true,
       message: "Status Updated",

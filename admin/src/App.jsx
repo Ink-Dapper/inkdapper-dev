@@ -25,6 +25,8 @@ import StorageManager from './pages/StorageManager'
 import PerformanceReports from './pages/PerformanceReports'
 import Profile from './pages/Profile'
 import Settings from './pages/Settings'
+import SectionImages from './pages/SectionImages'
+import Autopilot from './pages/Autopilot'
 import { NotificationProvider } from './context/NotificationContext';
 
 export const backendUrl = import.meta.env.DEV ? '' : (import.meta.env.VITE_BACKEND_URL || 'https://api.inkdapper.com')
@@ -85,10 +87,12 @@ const App = () => {
                   <Route path="/cancel-order-completed"  element={<CancelOrderCompleted token={token} />} />
                   <Route path="/banner-list"             element={<BannerList token={token} />} />
                   <Route path="/banner-images"           element={<BannerImages token={token} />} />
+                  <Route path="/section-images"          element={<SectionImages token={token} />} />
                   <Route path="/newsletter-subscribers"  element={<NewsletterSubscribers token={token} />} />
                   <Route path="/highlighted-products"    element={<HighlightedProducts token={token} />} />
                   <Route path="/acid-wash-products"      element={<AcidWashProducts token={token} />} />
                   <Route path="/coupons"                 element={<Coupons token={token} />} />
+                  <Route path="/autopilot"               element={<Autopilot token={token} />} />
                   <Route path="/storage"                 element={<StorageManager token={token} />} />
                   <Route path="/performance-reports"     element={<PerformanceReports token={token} />} />
                   <Route path="/profile"                 element={<Profile />} />

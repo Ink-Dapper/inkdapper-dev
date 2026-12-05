@@ -5,6 +5,15 @@ import './index.css'
 import { BrowserRouter } from 'react-router-dom'
 import ShopContextProvider from './context/ShopContext.jsx'
 import { HelmetProvider } from 'react-helmet-async'
+import { initAnalytics } from './utils/analytics.js'
+import { initNativeApp } from './utils/nativeApp.js'
+
+// Initialise analytics (GA4 / Meta Pixel / Clarity). No-op unless the matching
+// VITE_* IDs are set in the build environment, so this is safe in every build.
+initAnalytics()
+
+// Android/iOS app setup (back button, status bar). No-op on the website.
+initNativeApp()
 
 function showFatalError(err) {
   console.error('[Fatal] React failed to mount:', err);

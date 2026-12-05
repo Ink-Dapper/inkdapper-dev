@@ -65,10 +65,19 @@ productRouter.get('/sitemap', async (req, res) => {
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">`;
 
         products.forEach(product => {
+            // Frontend route is /product/:slug and canonical URLs use the slug,
+            // so the sitemap must use slug too (fall back to _id only if missing).
+            const path = product.slug || product._id;
+            // Schema has no timestamps; derive a safe lastmod from whatever exists.
+            const lastmodSource = product.updatedAt || product.createdAt || product.date;
+            const lastmodDate = lastmodSource ? new Date(lastmodSource) : new Date();
+            const lastmod = isNaN(lastmodDate.getTime())
+                ? new Date().toISOString()
+                : lastmodDate.toISOString();
             sitemap += `
   <url>
-    <loc>${baseUrl}/product/${product._id}</loc>
-    <lastmod>${new Date(product.updatedAt || product.createdAt).toISOString()}</lastmod>
+    <loc>${baseUrl}/product/${path}</loc>
+    <lastmod>${lastmod}</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>`;

@@ -1,10 +1,26 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import Slider from "./Slider";
 import { Link } from "react-router-dom";
+import apiInstance from "../utils/axios";
 
 const Hero = () => {
     const [currentColor, setCurrentColor] = useState("teal");
     const [hasError, setHasError] = useState(false);
+    // Real review stats so the hero shows honest numbers, not hardcoded ones.
+    const [reviewStats, setReviewStats] = useState(null);
+
+    useEffect(() => {
+        let active = true;
+        apiInstance
+            .get("/review/stats")
+            .then((res) => {
+                if (active && res.data?.success && res.data.count > 0) {
+                    setReviewStats({ count: res.data.count, average: res.data.average });
+                }
+            })
+            .catch(() => { /* leave stats hidden if unavailable */ });
+        return () => { active = false; };
+    }, []);
 
     const colorMap = {
         black: { primary: "linear-gradient(to right, #1f2937, #374151, #4b5563)", secondary: "linear-gradient(to right, #4b5563, #6b7280, #9ca3af)" },
@@ -138,11 +154,13 @@ const Hero = () => {
                                 <span className="w-1.5 h-1.5 bg-orange-400 rounded-full animate-pulse" />
                                 New Arrival
                             </span>
-                            <span className="inline-flex items-center gap-1.5 bg-white/5 backdrop-blur-sm border border-white/12 px-2.5 py-1 rounded-full text-xs">
-                                <span className="text-yellow-400 leading-none">★★★★★</span>
-                                <span className="font-bold text-white text-xs">4.9</span>
-                                <span className="text-slate-500 text-[11px] hidden sm:inline">(2,000+ reviews)</span>
-                            </span>
+                            {reviewStats && (
+                                <span className="inline-flex items-center gap-1.5 bg-white/5 backdrop-blur-sm border border-white/12 px-2.5 py-1 rounded-full text-xs">
+                                    <span className="text-yellow-400 leading-none">★★★★★</span>
+                                    <span className="font-bold text-white text-xs">{reviewStats.average}</span>
+                                    <span className="text-slate-500 text-[11px] hidden sm:inline">({reviewStats.count}+ reviews)</span>
+                                </span>
+                            )}
                         </div>
 
                         {/* Giant rugged headline */}
@@ -201,7 +219,9 @@ const Hero = () => {
                             {[
                                 { value: '10K+', label: 'Customers' },
                                 { value: '50+', label: 'Designs' },
-                                { value: '4.9★', label: 'Rating' },
+                                reviewStats
+                                    ? { value: `${reviewStats.average}★`, label: 'Rating' }
+                                    : { value: 'Free', label: 'Shipping' },
                             ].map((stat, i) => (
                                 <React.Fragment key={stat.label}>
                                     <div className="text-center">

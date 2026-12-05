@@ -30,6 +30,8 @@ import chatRouter from './routes/chatRoute.js'
 import storageRouter from './routes/storageRoute.js'
 import performanceReportRouter from './routes/performanceReportRoute.js'
 import aiRouter from './routes/aiRoute.js'
+import bulkRouter from './routes/bulkRoute.js'
+import sectionImageRouter from './routes/sectionImageRoute.js'
 import path from 'path'
 import { fileURLToPath } from 'url'
 import adminAuth from './middleware/adminAuth.js'
@@ -61,7 +63,11 @@ const corsOptions = {
       'http://localhost:3000',
       'http://127.0.0.1:5173',
       'http://127.0.0.1:5174',
-      'http://127.0.0.1:3000'
+      'http://127.0.0.1:3000',
+      // Capacitor mobile app WebView origins (Android / iOS)
+      'https://localhost',
+      'capacitor://localhost',
+      'ionic://localhost'
     ];
     
     // Check if origin is in allowed list or matches patterns
@@ -199,6 +205,8 @@ app.use('/api/chat', chatRouter)
 app.use('/api/storage', storageRouter)
 app.use('/api/performance-report', performanceReportRouter)
 app.use('/api/ai', aiRouter)
+app.use('/api/bulk', bulkRouter)
+app.use('/api/section-images', sectionImageRouter)
 
 // Serve robots.txt
 app.get('/robots.txt', (req, res) => {

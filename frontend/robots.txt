@@ -22,5 +22,5 @@ Allow: /
 User-agent: Googlebot-Mobile
 Allow: /
 
-# Sitemap location
-Sitemap: https://inkdapper.com/sitemap.xml
+# Sitemap location (canonical www host)
+Sitemap: https://www.inkdapper.com/sitemap.xml

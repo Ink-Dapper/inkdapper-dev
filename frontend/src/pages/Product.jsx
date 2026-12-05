@@ -852,6 +852,14 @@ const Product = () => {
                   </button>
                 ))}
               </div>
+              {/* Fit & fabric helper — reduces size-related returns */}
+              <div className='flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-500 pt-0.5'>
+                <span className='inline-flex items-center gap-1'><span className='w-1 h-1 rounded-full bg-orange-500/70' />Oversized unisex fit</span>
+                <span className='inline-flex items-center gap-1'><span className='w-1 h-1 rounded-full bg-orange-500/70' />Premium heavyweight cotton</span>
+                <button onClick={() => setIsModalOpen(true)} className='inline-flex items-center gap-1 text-orange-400 hover:text-orange-300 font-semibold transition-colors'>
+                  <span className='w-1 h-1 rounded-full bg-orange-500/70' />Check your size
+                </button>
+              </div>
             </div>
 
             {/* Quantity */}

@@ -6,6 +6,8 @@ import { ShopContext } from '../context/ShopContext'
 const QUICK_LINKS = [
   { label: 'Home', to: '/' },
   { label: 'Collection', to: '/collection' },
+  { label: 'Bulk Orders', to: '/bulk' },
+  { label: 'Journal', to: '/blog' },
   { label: 'About Us', to: '/about' },
   { label: 'Contact', to: '/contact' },
 ]

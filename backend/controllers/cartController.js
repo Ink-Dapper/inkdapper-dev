@@ -35,8 +35,8 @@ const addToCart = async (req, res) => {
       cartData[itemId][size] = 1;
     }
 
-    await userModel.findByIdAndUpdate(userId, { cartData });
-    
+    await userModel.findByIdAndUpdate(userId, { cartData, cartUpdatedAt: new Date() });
+
     res.json({ success: true, message: "Product added to cart successfully" });
   } catch (error) {
     console.log('Error in addToCart:', error);
@@ -182,7 +182,7 @@ const updateCart = async (req, res) => {
       cartData[itemId][size] = quantity;
     }
 
-    await userModel.findByIdAndUpdate(userId, { cartData });
+    await userModel.findByIdAndUpdate(userId, { cartData, cartUpdatedAt: new Date() });
     res.json({ success: true, message: "Cart updated" });
   } catch (error) {
     console.log('Error in updateCart:', error);

@@ -1,0 +1,12 @@
+{
+  "name": "inkdapper-autopilot",
+  "private": true,
+  "version": "1.0.0",
+  "description": "InkDapper AI Autopilot — runs the server and dashboard together in development",
+  "type": "module",
+  "scripts": {
+    "dev": "node dev.mjs",
+    "build": "npm --prefix client install && npm --prefix client run build",
+    "start": "node server/src/index.js"
+  }
+}
