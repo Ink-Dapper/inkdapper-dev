@@ -1,0 +1,633 @@
+# Patches applied by scripts/make-live.cjs to the approved design (design/) to build dist/.
+# Format: a line "### <file> <R|R all|R n|B|L>" starts a patch; parts are separated by a line "~~~".
+#   R  find ~~~ replace            (find must occur exactly once, or n times / "all" = at least once)
+#   B  start ~~~ end ~~~ replace   (replaces from start up to, not including, the first end after it)
+#   L  line-prefix ~~~ new text    (replaces the one whole line that starts with the prefix)
+# @@PARTA@@ / @@PARTB@@ are the two halves of live/inblock.js.
+
+######## catalogue comes from the backend (api.js) ########
+### app.js B
+const P = [
+~~~
+const CATS =
+~~~
+const P = window.INK.P;
+### app.js L
+const CATS = {
+~~~
+const CATS = window.INK.CATS;
+### app.js L
+const SIZES = [
+~~~
+const SIZES = window.INK.SIZES;
+### app.js R
+const byId = (id) => P.find((p) => p.id === id) || (S.cust || []).find((p) => p.id === id);
+~~~
+const byId = (id) => P.find((p) => p.id === id) || (S.cust || []).find((p) => p.id === id) || LVX[id];
+### app.js L
+const im = (id, k = 1) =>
+~~~
+const LQK = {};
+const cld = (u) => (/res\.cloudinary\.com\/[^/]+\/image\/upload\//.test(u) && !/\/upload\/[a-z]{1,2}_/.test(u) ? u.replace('/upload/', '/upload/f_auto,q_auto,c_limit,w_900/') : u);
+const im = (id, k = 1) => { if (id.startsWith('cx-')) return (S.cust || []).find((p) => p.id === id)?.thumb || 'img/tee-black.webp'; const p = P.find((x) => x.id === id) || LVX[id]; if (p && p.imgs && p.imgs.length) { const n = Math.min(k, p.imgs.length), u = cld(p.imgs[n - 1]); if (p.did) LQK[u] = p.did + '-' + n; return u } return p ? 'img/tee-black.webp' : `img/${id}-${k}.jpg` };
+### app.js R
+function lqOf(src) { const k = (/([\w-]+)\.jpg/.exec(src || '') || [])[1];
+~~~
+function lqOf(src) { const k = LQK[src] || (/([\w-]+)\.jpg/.exec(src || '') || [])[1];
+
+######## state, pricing (backend rule) + the live layer's definitions ########
+### app.js L
+const persist = () =>
+~~~
+const persist = () => { save('bag', S.bag); save('wish', [...S.wish]); save('user', S.user); liveSync() };
+### app.js L
+const priceOf = (pay) =>
+~~~
+const priceOf = (pay) => { const sub = bagTotal(), n = bagCount(); const multi = n > 1 ? Math.round(sub * MULTI) : 0; const ship = pay === 'cod' ? COD_FEE : 0; const mrpSave = S.bag.reduce((a, l) => { const p = byId(l.id); return a + Math.max(0, (p.mrp || p.price) - p.price) * l.q }, 0); const base = sub - multi; const c = S.cpn && COUPONS[S.cpn]; const cpn = c ? Math.min(cpnAmt(c, sub), base) : 0; const due = Math.max(0, base - cpn) + ship; const pts = S.user ? points() : 0; const crOk = pts > 0 && pts <= due; const cr = S.useCr && crOk ? pts : 0; return { sub, n, multi, cpn, cr, crOk, ship, total: due - cr, save: mrpSave + multi + cpn + cr } };
+@@PARTA@@
+### app.js R
+S.rev = load('rev', []);
+~~~
+S.rev = [];
+### app.js L
+const points = () =>
+~~~
+const points = () => Math.max(0, LV.credits || 0);
+### app.js L
+const refCode = () =>
+~~~
+const refCode = () => (LV.ref && LV.ref.code) || '…';
+### app.js B
+/* sample orders (labelled as sample)
+~~~
+const oTotal =
+~~~
+/* orders come from the backend (/order/user-orders) */
+function allOrders() { return LV.orders || [] }
+### app.js L
+const oTotal = (o) =>
+~~~
+const oTotal = (o) => o.total || o.items.reduce((a, l) => a + (l.pr ?? byId(l.id).price) * l.q, 0);
+### app.js L
+const bought = (pid) =>
+~~~
+const bought = (pid) => (LV.orders || []).some((o) => o.st === 4 && o.items.some((l) => l.id === pid));
+### app.js B
+const COUPONS = {
+~~~
+const COLN =
+~~~
+const COUPONS = liveCoupons();
+### app.js L
+const FEAT = [
+~~~
+const FEAT = ['kaalam', 'blue', 'maroon', 'white', 'green', 'bcustom'].filter((id) => P.some((p) => p.id === id));
+
+######## honest numbers instead of placeholder claims ########
+### app.js R
+];
+const TRUST = [['FREE DELIVERY', 'On all prepaid orders'], ['7-DAY RETURNS', 'Hassle-free exchange'], ['4.9 / 5 RATING', 'From 2,000+ reviews'], ['SECURE PAYMENTS', 'Razorpay & COD'], ['PREMIUM QUALITY', '100% cotton fabric']];
+~~~
+].filter((h) => P.some((p) => p.id === h.id));
+const TRUST = [['FREE DELIVERY', 'On all prepaid orders'], ['7-DAY RETURNS', 'Hassle-free exchange'], ['SECURE PAYMENTS', 'Razorpay & COD'], ['PREMIUM QUALITY', '100% cotton fabric']];
+### app.js R
+  const mq = TRUST.map(
+~~~
+  const mq = [TRUST[0], TRUST[1], ...liveTrust(), TRUST[2], TRUST[3]].map(
+### app.js R
+<span style="color:#fbbf24">★★★★★</span> 4.9 · 2,000+ reviews</span>
+~~~
+${liveChip()}</span>
+### app.js R
+<div class="stats stx fade-up"><div><b><span data-count="10">0</span>K+</b><span>Happy customers</span></div><div><b><span data-count="50">0</span>+</b><span>Designs</span></div><div><b>4.9<span style="color:#fbbf24">★</span></b><span>Average rating</span></div>
+~~~
+<div class="stats stx fade-up">${liveHeroStats()}
+### app.js R
+['head', '24/7', 'Customer support', 'Round-the-clock support whenever you need us. Our team is ready to help.']
+~~~
+['head', 'DIRECT', 'Customer support', 'Talk to a real person on WhatsApp, phone or email. Quick, friendly replies.']
+### app.js R
+<b class="d">10K+</b><span>Happy customers</span>
+~~~
+${liveAboutStat('a')}
+### app.js R
+<b class="d">4.9<small>★</small></b><span>From 2,000+ reviews</span>
+~~~
+${liveAboutStat('b')}
+### app.js R
+<b class="d">50+</b><span>Designs and counting</span>
+~~~
+${liveAboutStat('c')}
+### app.js R
+· Sizes S – XXL`
+~~~
+· Sizes ${sizeRange()}`
+### app.js R
+your design, all sizes S to XXL, delivered
+~~~
+your design, all sizes ${sizeRange()}, delivered
+### app.js R
+'All sizes S–XXL, multiple colours'
+~~~
+`All sizes ${sizeRange()}, multiple colours`
+### app.js R
+Every style comes in all five sizes.
+~~~
+Every style comes in ${sizeRange()}.
+### app.js R
+You’re above XL on this chart — pick <b>XXL</b>, or chat with us for exact measurements.
+~~~
+You’re above XL on this chart — chat with us and we’ll help you find the right fit.
+### app.js R
+We ship across India, and shipping is free on orders above ₹999.'
+~~~
+We ship across India — delivery is free on prepaid orders, and Cash on Delivery adds ₹49.'
+### app.js R
+'All tees come in <b>S, M, L, XL and XXL</b> with a relaxed oversized fit and drop shoulder. If you like a regular fit, go one size down.'
+~~~
+`All tees come in <b>${SIZES.length > 1 ? SIZES.slice(0, -1).join(', ') + ' and ' + SIZES[SIZES.length - 1] : SIZES[0]}</b> with a relaxed oversized fit and drop shoulder. If you like a regular fit, go one size down.`
+### app.js R
+credit points on every order and a 20% welcome code.
+~~~
+credit points on every order and member-only offers.
+
+######## newsletter + welcome popup (code only when the coupon really exists) ########
+### app.js R
+Join 10,000+ Ink Dapper fans and unlock member-only perks, early access to new drops and your welcome discount.
+~~~
+Join the Ink Dapper list for member-only perks and early access to new drops${wcOn() ? ', plus your welcome discount' : ''}.
+### app.js L
+const nlDone = (email, pop) =>
+~~~
+const nlDone = (email, pop) => `<div class="nld"><svg class="chk" width="56" height="56" viewBox="0 0 32 32" fill="none" stroke="#4ade80" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="16" cy="16" r="14" stroke="rgba(74,222,128,.3)"/><path d="m9 16.5 4.5 4.5L23 11.5"/></svg><div class="nld-t"><div class="d">YOU’RE IN!</div><div class="mut">${wcOn() ? 'Here’s your welcome code' : 'Thanks for joining the list'}${email ? ` · subscribed as <b>${esc(email)}</b>` : ''}</div></div></div>${wcOn() ? `<div class="cdt"><span class="cdt-l">${I('gift')}<code>${WCODE}</code></span><button type="button" class="cdt-b" data-cpy="${WCODE}">${I('copy')}<span>Copy</span></button></div><p class="note" style="margin:10px 0 0">${wcTerms()} · tap it in at checkout under Offers.</p>` : `<p class="note" style="margin:10px 0 0">New drops and member offers will land in your inbox. Unsubscribe anytime.</p>`}${pop ? `<a class="btn p" href="#shop" data-ofrx style="width:100%;margin-top:16px">Shop the drop${I('arrow')}</a>` : ''}`;
+### app.js L
+const nlSub = (email) =>
+~~~
+const nlSub = async (email, btn) => { liveBusy(btn, true, 'Joining…'); const r = await liveNl(email); liveBusy(btn, false); if (!r.ok) return r; save('nl', email); save('ofr', 1); const b = $('#nlbox'); if (b) b.innerHTML = nlDone(email); return r };
+### app.js R
+<div style="display:flex;align-items:center;gap:14px;margin-bottom:16px"><span class="d grad" style="font-size:64px;line-height:.9;flex:none">20%</span><div><b>Off your first order</b><div class="mut" style="font-size:14px">On orders above ₹500 · up to ₹200 off</div></div></div>
+~~~
+<div style="display:flex;align-items:center;gap:14px;margin-bottom:16px">${nlHead()}</div>
+### app.js R
+<button class="btn p" type="submit">Get my 20% off</button>
+~~~
+<button class="btn p" type="submit">${wcOn() ? 'Get my ' + wcBig() + ' off' : 'Join the list'}</button>
+### app.js R
+nlSub(v) });
+  $('#nle')
+~~~
+nlSub(v, f.querySelector('button[type="submit"]')).then((r) => { if (r && !r.ok) $('#nlerr').textContent = r.message }) });
+  $('#nle')
+### app.js R
+<b class="d grad">20%</b>
+~~~
+<b class="d grad">${wcBig()}</b>
+### app.js R
+<li>${I('check')}Above ₹500</li><li>${I('check')}Up to ₹200 off</li>
+~~~
+${wcTerms().split(' · ').map((t) => `<li>${I('check')}${t}</li>`).join('')}
+### app.js R
+nlSub(v); $('#ofr').innerHTML = `<button type="button" class="ofr-x" data-ofrx aria-label="Close">${I('x')}</button>${nlDone(v, 1)}`; $('#ofr').classList.add('ok'); $('#ofr [data-cpy]')?.focus() });
+~~~
+nlSub(v, f.querySelector('button[type="submit"]')).then((r) => { if (!r.ok) { $('#ofrerr').textContent = r.message; return } $('#ofr').innerHTML = `<button type="button" class="ofr-x" data-ofrx aria-label="Close">${I('x')}</button>${nlDone(v, 1)}`; $('#ofr').classList.add('ok'); $('#ofr [data-cpy]')?.focus() }) });
+### app.js R
+    offerPop();
+  };
+~~~
+    if (!wcOn()) return;
+    offerPop();
+  };
+
+######## product cards, PDP, quick add, bag ########
+### app.js R
+${p.mrp ? `<span class="off">-${off(p)}%</span>` : ''}
+~~~
+${p.so ? '<span class="off so">Sold out</span>' : p.mrp ? `<span class="off">-${off(p)}%</span>` : ''}
+### app.js R
+<div class="sizes" id="sizes" role="radiogroup" aria-label="Size">${SIZES.map(
+~~~
+<div class="sizes" id="sizes" role="radiogroup" aria-label="Size">${(p.sizes || SIZES).map(
+### app.js R
+<i style="--c:${HEX[x.id]}"></i>
+~~~
+<i style="--c:${HEX[x.id] || COLHEX[colOf(x)] || '#555'}"></i>
+### app.js R
+<p class="tax">Inclusive of all taxes</p>
+~~~
+<p class="tax">Inclusive of all taxes</p>${p.so ? `<p class="lowst">${I('x')} Sold out — save it to your wishlist and check back soon</p>` : ''}
+### app.js R
+<ul><li>${p.fit}</li>
+~~~
+${p.desc ? `<p style="margin:0 0 12px;white-space:pre-line">${esc(p.desc)}</p>` : ''}<ul><li>${p.fit}</li>
+### app.js R
+sh('FREQUENTLY BOUGHT TOGETHER', 'COMPLETE THE LOOK'
+~~~
+sh('MORE TO EXPLORE', 'COMPLETE THE LOOK'
+### app.js R
+'/product/' + p.id
+~~~
+'/product/' + (p.slug || p.id)
+### app.js R
+<span>Delivery by <b>${bday(7)} – ${bday(10)}</b></span>
+~~~
+<span>Estimated delivery <b>${bday(7)} – ${bday(10)}</b></span>
+### app.js R
+  addEventListener('scroll', onS, { passive: true }); chk();
+}
+
+/* bag actions */
+~~~
+  addEventListener('scroll', onS, { passive: true }); chk();
+  liveSoldPdp(p);
+}
+
+/* bag actions */
+### app.js R
+function addToBag(id, s, q = 1, srcEl) {
+~~~
+function addToBag(id, s, q = 1, srcEl) {
+  if (byId(id) && byId(id).so) { toast('Sorry, this tee is sold out', 0, 1); return }
+### app.js R
+function quick(id) {
+  const p = byId(id);
+~~~
+function quick(id) {
+  const p = byId(id);
+  if (!p) return;
+  if (p.so) { toast('Sorry, this tee is sold out', 0, 1); return }
+### app.js R
+Oversized fit · S to XXL
+~~~
+${esc(p.fit)} · ${(p.sizes || SIZES).join(', ')}
+### app.js R
+<div class="sizes" id="qsz" role="radiogroup" aria-label="Size">${SIZES.map(
+~~~
+<div class="sizes" id="qsz" role="radiogroup" aria-label="Size">${(p.sizes || SIZES).map(
+### app.js R
+aria-label="Size for ${esc(p.name)}">${SIZES.map(
+~~~
+aria-label="Size for ${esc(p.name)}">${(p.sizes || SIZES).map(
+### app.js R all
+rs(p.price * l.q)
+~~~
+rs((l.pr ?? p.price) * l.q)
+### app.js R all
+${rs(p.price)} each
+~~~
+${rs(l.pr ?? p.price)} each
+### app.js R
+o.st === 4 && !p.id.startsWith('cx-') ?
+~~~
+o.st === 4 && !p.id.startsWith('cx-') && !p.gone ?
+
+######## checkout: sign in, real coupons, safe credits, COD + Razorpay ########
+### app.js R
+  if (!S.bag.length) return bag();
+  const u = S.user || {};
+~~~
+  if (!S.bag.length) return bag();
+  if (needLogin('checkout')) { toast('Sign in to check out — your bag is saved'); return '' }
+  const u = S.user || {};
+### app.js R
+<input class="inp" id="cp" type="tel" inputmode="numeric" autocomplete="tel" maxlength="10" required>
+~~~
+<input class="inp" id="cp" type="tel" inputmode="numeric" autocomplete="tel" maxlength="10" value="${esc(u.phone || '')}" required>
+### app.js R
+<p class="note" style="margin:0">Preview only — no real order or payment is made here.</p>
+~~~
+<p class="note" style="margin:0">Prices are confirmed securely by our server when you place the order.</p>
+### app.js R
+<p class="note" style="margin-top:18px">Preview flow — this order isn’t real.</p>
+~~~
+<p class="note" style="margin-top:18px">You can track this order any time in My Orders.</p>
+### app.js R
+`<span class="bad">Add ${rs(c.min - (x.sub - x.multi))} more to use ${S.cpn}</span>`
+~~~
+`<span class="bad">Add ${rs(c.min - x.sub)} more to use ${S.cpn}</span>`
+### app.js R 2
+base = x.sub - x.multi
+~~~
+base = x.sub
+### app.js R
+<span>${Object.keys(COUPONS).length} available</span>
+~~~
+<span>${Object.keys(COUPONS).length ? Object.keys(COUPONS).length + ' available' : 'Have a code?'}</span>
+### app.js L
+const wallet = () =>
+~~~
+const wallet = () => { const x = priceOf($('input[name="pay"]:checked')?.value || 'rzp'), pts = points(); if (!S.user) return `<a class="wal guest" href="#login"><span class="wal-c">${I('gift')}</span><span class="wal-t"><b>Credit points</b><small>Sign in to use your points</small></span>${I('arrow')}</a>`; if (!x.crOk) { S.useCr = false; return `<div class="wal" id="wal" style="cursor:default;opacity:.72"><span class="wal-c">${I('gift')}</span><span class="wal-t"><b>Credit points</b><small>${pts ? `${pts} pts · usable on orders of ${rs(pts)} or more` : `No points yet · earn ${PTS} on each item you order`}</small></span><span class="wal-v">${rs(pts)}</span></div>` } return `<label class="wal ${S.useCr ? 'on' : ''}" id="wal"><span class="wal-c">${I('gift')}</span><span class="wal-t"><b>Credit points</b><small>${pts} pts · 1 pt = ₹1 · uses all your points</small></span><span class="wal-v">${S.useCr && x.cr ? '−' + rs(x.cr) : rs(pts)}</span><input type="checkbox" id="useCr" ${S.useCr ? 'checked' : ''} aria-label="Use credit points"><i class="wal-s"></i></label>` };
+### app.js B
+  const apply = (code) => {
+~~~
+  const clear = () =>
+~~~
+  LV.coUpd = upd;
+  const pids = () => S.bag.map((l) => byId(l.id) && byId(l.id).oid).filter(Boolean);
+  const apply = async (code) => {
+    code = (code || '').trim().toUpperCase();
+    if (!code) { $('#cpnM').innerHTML = '<span class="bad">Enter a coupon code</span>'; return }
+    let c = COUPONS[code]; const base = priceOf().sub;
+    if (c && base < c.min) { $('#cpnM').innerHTML = `<span class="bad">${I('lock')} Add ${rs(c.min - base)} more to use ${code}</span>`; return }
+    $('#cpnM').innerHTML = '<span class="note">Checking the code…</span>';
+    const j = await API('/coupon/validate', { code, orderAmount: base, productIds: pids() });
+    if (!$('#cpnM')) return;
+    if (!j.success) { $('#cpnM').innerHTML = `<span class="bad">${esc(j.message || `“${code}” isn’t a valid code`)}</span>`; return }
+    if (!c && j.coupon) { const k = j.coupon, pct = /^perc/i.test(k.discountType || ''); c = COUPONS[code] = { t: pct ? 'pct' : 'flat', v: +k.discountValue || 0, min: 0, max: pct ? (+k.discountAmount || 0) : (+k.discountValue || 0), d: k.description || '' } }
+    S.cpn = code; $('#cpnI').value = code; upd();
+  };
+### app.js B
+    const pm = $('input[name="pay"]:checked').value;
+    S.order = {
+~~~
+
+  });
+  ['cp', 'cz']
+~~~
+    const pm = $('input[name="pay"]:checked').value;
+    livePlace(pm, { name: v('cn'), email: v('ce'), phone: v('cp'), street: v('ca'), city: v('cc'), state: v('cs'), pin: v('cz') }, $('#coBtn'));
+
+######## sign in / sign up / verify / forgot / reset → real endpoints ########
+### app.js R
+  <p class="note ac">Preview: any email or 10-digit phone with any password signs you in on this device.</p>`, 'login');
+~~~
+  `, 'login');
+### app.js R
+  <p class="note ac">Preview: any 6 digits work. On the live site the code comes by email.</p>`, 'verify');
+~~~
+  `, 'verify');
+### app.js R
+<p class="note ac">Preview: any 6 digits work here.</p>
+~~~
+
+### app.js B
+function authWire(mode) {
+~~~
+/* ---------- profile (account) with tabs
+~~~
+function authWire(mode) {
+  $$('[data-peek]').forEach((b) => b.addEventListener('click', () => { const i = $('#' + b.dataset.peek); const show = i.type === 'password'; i.type = show ? 'text' : 'password'; b.classList.toggle('on', show); b.setAttribute('aria-label', show ? 'Hide password' : 'Show password') }));
+  const v = (id) => $('#' + id).value.trim();
+  const sb = (f) => f.querySelector('button[type="submit"]');
+  const ferr = (f, msg) => { let x = $('.aerr', f); if (!x) { x = document.createElement('div'); x.className = 'err aerr'; x.setAttribute('role', 'alert'); x.style.cssText = 'text-align:center;margin:2px 0 4px'; sb(f).before(x) } x.textContent = msg || 'Something went wrong. Please try again.' };
+  const finish = (msg) => { acctUI(); counts(); toast(msg); const to = S.after || 'account'; S.after = ''; location.hash = to };
+  if (mode === 'login') $('#lf').addEventListener('submit', async (e) => {
+    e.preventDefault(); const f = e.currentTarget;
+    const id = v('le'); const isMail = /^\S+@\S+\.\S+$/.test(id), isPh = /^[6-9]\d{9}$/.test(id.replace(/\s/g, ''));
+    const oks = [field('le', isMail || isPh, 'Enter a valid email or 10-digit phone number'), field('lp', $('#lp').value.length > 0, 'Enter your password')]; if (oks.includes(false)) return;
+    liveBusy(sb(f), true, 'Signing in…'); const j = await liveLogin(id, $('#lp').value); liveBusy(sb(f), false);
+    if (!j.success || !S.user) return ferr(f, j.success ? 'Signed in, but we couldn’t load your account. Please try again.' : j.message || 'Wrong email/phone or password');
+    finish('Welcome back!');
+  });
+  if (mode === 'signup') {
+    meterWire('spw'); $('#sp').addEventListener('input', (e) => (e.target.value = e.target.value.replace(/\D/g, '')));
+    $('#sf').addEventListener('submit', async (e) => {
+      e.preventDefault(); const f = e.currentTarget;
+      const oks = [field('sn', v('sn').length > 1, 'Enter your full name'), field('se', /^\S+@\S+\.\S+$/.test(v('se')), 'Enter a valid email'), field('sp', /^[6-9]\d{9}$/.test(v('sp')), 'Enter a 10-digit mobile number'), field('spw', strongPw($('#spw').value), 'Use 8+ characters with uppercase, lowercase, a number and a special character')]; const t = $('#st').checked; $('#sterr').textContent = t ? '' : 'Please accept the terms to continue'; if (oks.includes(false) || !t) { $('.inp.bad')?.focus(); return }
+      const p = { name: v('sn'), email: v('se'), phone: v('sp'), pw: $('#spw').value, ref: v('sr').toUpperCase() };
+      liveBusy(sb(f), true, 'Sending your code…'); const j = await liveSignupStart(p); liveBusy(sb(f), false);
+      if (!j.success) return ferr(f, j.message || 'Couldn’t start sign-up. Please try again.');
+      S.pending = p; location.hash = 'verify';
+    });
+  }
+  if (mode === 'verify') {
+    const get = otpWire($('#vo')); $('#vo input').focus();
+    let n = 30; const rs = $('#rs'); const tm = setInterval(() => { if (!document.body.contains(rs)) return clearInterval(tm); n--; rs.querySelector('span').textContent = n; if (n <= 0) { clearInterval(tm); rs.disabled = false; rs.textContent = 'Resend code' } }, 1000);
+    rs.addEventListener('click', async () => { rs.disabled = true; const j = await API('/email/send-verification-email', { email: S.pending.email }); toast(j.success ? 'New code sent — check your inbox' : j.message || 'Couldn’t resend right now. Please try again.', 0, !j.success); setTimeout(() => (rs.disabled = false), j.success ? 30000 : 0) });
+    $('#vf').addEventListener('submit', async (e) => {
+      e.preventDefault(); const f = e.currentTarget; const code = get();
+      if (code.length < 6) { $('#voerr').textContent = 'Enter all 6 digits'; $('#vo').classList.remove('shake'); void $('#vo').offsetWidth; $('#vo').classList.add('shake'); return }
+      liveBusy(sb(f), true, 'Creating your account…'); const j = await liveSignupFinish(S.pending, code); liveBusy(sb(f), false);
+      if (!j.success || !S.user) { $('#voerr').textContent = j.message || 'That code didn’t work. Check it and try again.'; return }
+      S.pending = null; confetti(); finish('Account created — welcome to Ink Dapper!');
+    });
+  }
+  if (mode === 'forgot') $('#ff').addEventListener('submit', async (e) => {
+    e.preventDefault(); const f = e.currentTarget;
+    if (!field('fe', /^\S+@\S+\.\S+$/.test(v('fe')), 'Enter a valid email')) return;
+    liveBusy(sb(f), true, 'Sending the code…'); const j = await API('/user/send-reset-code', { email: v('fe') }); liveBusy(sb(f), false);
+    if (!j.success) { field('fe', false, j.message || 'Couldn’t send the code. Please try again.'); return }
+    S.resetEmail = v('fe'); toast('We’ve emailed you a 6-digit code'); location.hash = 'reset';
+  });
+  if (mode === 'reset') {
+    const get = otpWire($('#ro')); meterWire('rp'); $('#ro input').focus();
+    $('#rf').addEventListener('submit', async (e) => {
+      e.preventDefault(); const f = e.currentTarget; const c = get().length === 6; $('#roerr').textContent = c ? '' : 'Enter the 6-digit code';
+      const oks = [field('rp', strongPw($('#rp').value), 'Use 8+ characters with uppercase, lowercase, a number and a special character'), field('rc', $('#rc').value === $('#rp').value && !!$('#rc').value, 'Passwords don’t match')]; if (!c || oks.includes(false)) return;
+      liveBusy(sb(f), true, 'Updating…'); const j = await API('/user/reset-password', { email: S.resetEmail, code: get(), newPassword: $('#rp').value }); liveBusy(sb(f), false);
+      if (!j.success) { $('#roerr').textContent = j.message || 'That code didn’t work. Check it and try again.'; return }
+      S.resetEmail = ''; $('#rbox').innerHTML = `<div class="adone"><svg class="chk" width="72" height="72" viewBox="0 0 32 32" fill="none" stroke="#4ade80" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="16" cy="16" r="14" stroke="rgba(74,222,128,.3)"/><path d="m9 16.5 4.5 4.5L23 11.5"/></svg><h1 class="d">PASSWORD UPDATED</h1><p class="mut">You can now sign in with your new password.</p><a class="btn p blk" href="#${S.user ? 'account' : 'login'}">${S.user ? 'Back to my account' : 'Back to sign in'} ${I('arrow', 'ar')}</a></div>`;
+    });
+  }
+}
+
+### app.js R
+function signOut() { S.user = null; persist(); acctUI();
+~~~
+function signOut() { liveDropSession(''); S.bag = []; S.wish = new Set(); save('bag', S.bag); save('wish', []); counts(); acctUI();
+
+######## account: real points, referral, profile, addresses, password ########
+### app.js R
+</div><p class="note">Credit points, the referral code and the two older orders are sample data in this preview.</p>`;
+~~~
+</div>`;
+### app.js R
+<div><b class="d">0</b><span>Friends joined</span></div>
+~~~
+<div><b class="d">${(LV.ref && LV.ref.count) || 0}</b><span>Friends joined</span></div>
+### app.js R
+${u.avatar ? `<button type="button" class="btn o" id="avx">Remove</button>` : ''}
+~~~
+
+### app.js L
+    $('#avf').addEventListener('change',
+~~~
+    $('#avf').addEventListener('change', (e) => { const f = e.target.files[0]; if (!f) return; if (!/^image\//.test(f.type)) { toast('Please select an image file', 0, 1); return } if (f.size > 10 * 1024 * 1024) { toast('Photo is over 10 MB', 0, 1); return } const r = new FileReader(); r.onload = () => { const img = new Image(); img.onload = () => { const c = document.createElement('canvas'); c.width = c.height = 320; const x = c.getContext('2d'), s = Math.min(img.width, img.height); x.drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, 320, 320); c.toBlob((bl) => { if (!bl) return; toast('Uploading photo…'); liveProfileSave({ avatar: bl }).then((ok) => ok && toast('Profile photo updated')) }, 'image/jpeg', 0.88) }; img.src = r.result }; r.readAsDataURL(f) });
+### app.js L
+    $('#pef').addEventListener('submit',
+~~~
+    $('#pef').addEventListener('submit', async (e) => { e.preventDefault(); const f = e.currentTarget, sbt = f.querySelector('button[type="submit"]'); const n = $('#pn').value.trim(), p = $('#pp').value.trim(); const oks = [field('pn', n.length > 1, 'Name is required'), field('pp', !p || /^[6-9]\d{9}$/.test(p), 'Enter a 10-digit mobile number')]; if (oks.includes(false)) return; liveBusy(sbt, true, 'Saving…'); const ok = await liveProfileSave({ name: n, phone: p }); liveBusy(sbt, false); if (ok) { toast('Profile saved'); route() } });
+### app.js R
+const was = S.addr[i].def; S.addr.splice(i, 1);
+~~~
+const was = S.addr[i].def; liveAddrHide(S.addr[i]); S.addr.splice(i, 1);
+### app.js R
+    if (i >= 0) S.addr[i] = n; else S.addr.push(n);
+~~~
+    const old = i >= 0 ? S.addr[i] : null;
+    if (i >= 0) S.addr[i] = n; else S.addr.push(n);
+### app.js R
+    save('addr', S.addr); closeAll(); ptab(); toast('Address saved');
+~~~
+    save('addr', S.addr); closeAll(); ptab();
+    if (old && akey(old) !== akey(n)) liveAddrHide(old);
+    liveAddrSave(n).then((j) => { save('addr', S.addr); toast(j.success ? 'Address saved' : 'Saved on this device — couldn’t sync it to your account right now', 0, !j.success) });
+### app.js B
+  if (S.ptab === 'security') {
+~~~
+  if (S.ptab === 'prefs') {
+~~~
+  if (S.ptab === 'security') {
+    b.innerHTML = `<div class="pgrid2"><div class="box pform"><h2 class="d">CHANGE PASSWORD</h2><p class="mut" style="margin:0">To keep your account safe we confirm it’s you first. We’ll email a 6-digit code to <b style="color:var(--ink)">${esc(u.email)}</b>, then you choose a new password.</p><button class="btn p" type="button" id="pwMail" style="justify-self:start">${I('key')} Email me a code</button></div>
+      <div class="box"><h2 class="d">ACCOUNT SECURITY</h2>${[['shield', 'Password protected', 'Use a strong, unique password'], ['user', 'Signed in on this device', 'You can sign out any time'], ['lock', 'Secure payments', 'Card details are never stored by Ink Dapper']].map(([ic, t, s]) => `<div class="secl"><span class="mi">${I(ic)}</span><div><b>${t}</b><span>${s}</span></div>${I('check', 'okc')}</div>`).join('')}<button class="btn o" id="pOut2" style="justify-self:start">${I('out')} Sign out</button></div></div>`;
+    $('#pwMail').addEventListener('click', async (e) => { const btn = e.currentTarget; liveBusy(btn, true, 'Sending the code…'); const j = await API('/user/send-reset-code', { email: u.email }); liveBusy(btn, false); if (!j.success) { toast(j.message || 'Couldn’t send the code. Please try again.', 0, 1); return } S.resetEmail = u.email; toast('Code sent — check your inbox'); location.hash = 'reset' });
+    $('#pOut2').addEventListener('click', signOut);
+  }
+
+######## orders: real data, real cancel / return, refresh ########
+### app.js R
+<div class="r"><span>Subtotal</span><b>${rs(tot)}</b></div><div class="r"><span>Delivery</span><b>${/cash|cod/i.test(o.pay) ? rs(COD_FEE) : 'Free'}</b></div>
+~~~
+<div class="r"><span>Subtotal</span><b>${rs(o.pr ? o.pr.sub : tot)}</b></div>${o.pr && o.pr.save ? `<div class="r"><span>Discounts</span><b>−${rs(o.pr.save)}</b></div>` : ''}<div class="r"><span>Delivery</span><b>${o.pr ? (o.pr.ship ? rs(o.pr.ship) : 'Free') : /cash|cod/i.test(o.pay) ? rs(COD_FEE) : 'Free'}</b></div>
+### app.js R
+<div class="olist" id="olist"></div><p class="note">Orders marked “sample” are example data in this preview. Orders you place here show up at the top.</p></section>
+~~~
+<div class="olist" id="olist"></div></section>
+### app.js R
+  $('#olist').innerHTML = xs.length ?
+~~~
+  $('#olist').innerHTML = LV.orders == null ? `<div class="empty"><p class="mut">Loading your orders…</p></div>` : xs.length ?
+### app.js R
+  if (key === 'account') ptab();
+~~~
+  if (key === 'account') { ptab(); liveFresh() }
+  if (key === 'od') liveFresh();
+### app.js R
+  if (key === 'orders') olist();
+~~~
+  if (key === 'orders') { olist(); liveFresh() }
+### app.js L
+const oAct = (o) =>
+~~~
+const oAct = (o) => o.act || null;
+### app.js R
+${a.k === 'cancel' ? 'Cancel requested' : 'Return requested'}</span>` : `<span class="ost s${o.st}">
+~~~
+${a.k === 'cancel' ? (a.done ? 'Cancelled' : 'Cancel requested') : (a.done ? 'Return confirmed' : 'Return requested')}</span>` : `<span class="ost s${o.st}">
+### app.js B
+    S.oact[id] = { k, r: r.value
+~~~
+
+  });
+}
+const route2 =
+~~~
+    const o = allOrders().find((x) => x.id === id), btn = e.currentTarget.querySelector('button[type="submit"]'), note = $('#oan').value.trim();
+    if (!o) { closeAll(); return }
+    liveBusy(btn, true, 'Sending…');
+    liveOrderAct(o, k, r.value + (note ? ' — ' + note : '')).then((j) => {
+      liveBusy(btn, false);
+      if (!j.success) { $('#oare').textContent = j.message || 'Couldn’t send the request. Please try again.'; return }
+      closeAll(); toast(k === 'cancel' ? 'Cancel request sent — we’ll confirm it shortly' : 'Return request sent — we’ll be in touch about pickup');
+      if (cur === 'orders') olist(); else route2();
+    });
+### app.js R
+${a.k === 'cancel' ? 'Cancellation' : 'Return'} requested on ${ago(a.at)}</b>
+~~~
+${a.k === 'cancel' ? 'Cancellation' : 'Return'} ${a.done ? 'confirmed' : 'requested'}</b>
+### app.js L
+  const tr = t.closest('[data-track]');
+~~~
+  const tr = t.closest('[data-track]'); if (tr) { tr.classList.add('spin'); liveOrdersPull().then((ok) => { tr.classList.remove('spin'); const o = allOrders().find((x) => x.id === tr.dataset.track); if (!ok || !o) { toast('Couldn’t refresh right now. Please try again.', 0, 1); return } const a = oAct(o); toast(`${o.id} · ${a ? (a.k === 'cancel' ? (a.done ? 'Cancelled' : 'Cancel requested') : (a.done ? 'Return confirmed' : 'Return requested')) : STEPS[o.st]} · up to date`); route2() }); return }
+### app.js R
+o.items.forEach((l) => addToBag(l.id, l.s, l.q, ag)); return }
+~~~
+const ok = o.items.filter((l) => { const p = byId(l.id); return p && !p.gone && !p.so && !l.id.startsWith('cx-') }); if (!ok.length) { toast('These items aren’t available any more', 0, 1); return } ok.forEach((l) => addToBag(l.id, l.s, l.q, ag)); return }
+
+######## reviews: real posts (no photos — the backend can't store them yet) ########
+### app.js R
+${bought(p.id) ? `${I('check')} You bought this — your review gets a Verified buyer badge` : 'Reviews from buyers get a Verified buyer badge'}
+~~~
+${bought(p.id) ? `${I('check')} You bought this tee` : 'Tell other shoppers what you think'}
+### app.js R
+
+    <div class="fld"><label>Photos <span class="note">(optional, up to 3)</span></label><div class="rvups" id="rvups"><label class="rvadd" for="rvf">${I('camera')}<span>Add photo</span></label><input type="file" id="rvf" accept="image/jpeg,image/png,image/webp" multiple hidden></div></div>
+~~~
+
+### app.js R
+$('#rvups').addEventListener(
+~~~
+$('#rvups')?.addEventListener(
+### app.js R
+$('#rvf').addEventListener('change', async
+~~~
+$('#rvf')?.addEventListener('change', async
+### app.js B
+    const r = { id: 'r' + Date.now().toString(36)
+~~~
+
+  });
+}
+~~~
+    const btn = e.currentTarget.querySelector('button[type="submit"]'); liveBusy(btn, true, 'Posting…');
+    liveReviewPost({ pid, st, t: $('#rvt').value.trim(), x, fit, sz: $('#rvsz').value }).then((j) => { liveBusy(btn, false); if (!j.success) { toast(j.message || 'Couldn’t post your review. Please try again.', 0, 1); return } closeAll(); toast('Thanks! Your review is live'); softRefresh() });
+
+######## bulk enquiry, chat, contact ########
+### app.js L
+    $('#bok').innerHTML =
+~~~
+    const btn = e.currentTarget.querySelector('button[type="submit"]'); liveBusy(btn, true, 'Sending…');
+    API('/bulk/enquiry', { name: v('bn'), phone: v('bp'), email: v('be'), organization: v('bo'), quantity: +v('bq'), productType: v('bt'), message: v('bm') }).then((j) => { liveBusy(btn, false); const wa = `https://wa.me/919994005696?text=${encodeURIComponent(msg)}`; $('#bok').innerHTML = j.success ? `<div class="okbox">${I('check')}<div><b>Request received</b><span>Thanks ${esc(v('bn').split(' ')[0])}! Our team will call or WhatsApp you with a quote, usually within one working day.</span><a class="btn o" style="margin-top:10px" href="${wa}">${I('chat')} Chat on WhatsApp now</a></div></div>` : `<div class="okbox" style="border-color:rgba(248,113,113,.45)">${I('x')}<div><b>Couldn’t send that</b><span>${esc(j.message || 'Please try again, or send it on WhatsApp.')}</span><a class="btn o" style="margin-top:10px" href="${wa}">${I('chat')} Send on WhatsApp</a></div></div>` });
+### app.js R
+Preview assistant — answers come from the store’s own policies. The live chatbot can also look up your real orders.
+~~~
+Quick answers come from our store policies; anything else goes to our AI assistant. For help with an order, WhatsApp us.
+### app.js L
+    setTimeout(() => { t.remove(); add(hit ?
+~~~
+    const fin = (html) => { t.remove(); add(html, 'bot'); add(`<div class="qr">${['Track my order', 'Shipping time', 'Return an item', 'Sizes'].map((x) => `<button data-q="${x}">${x}</button>`).join('')}</div>`, 'sugg') };
+    const fall = 'I’m not sure about that one. Our team can help on WhatsApp or by phone.<div class="qr"><a href="https://wa.me/919994005696">WhatsApp us</a><a href="#contact">Contact page</a></div>';
+    if (hit) setTimeout(() => fin(hit[1] + `<div class="qr">${hit[2].map(([l, h]) => `<a href="${h}">${l}</a>`).join('')}</div>`), reduce ? 50 : 700);
+    else liveChat(q).then((a) => fin(a ? mdLite(a) : fall));
+### app.js R
+<h3 class="d">THANKS, ${esc(nm.split(' ')[0].toUpperCase())}!</h3><p class="mut">Your message is ready. On the live site it goes straight to the support inbox and we reply by email.</p><p class="note" style="margin:0">Preview: nothing was sent from this page.</p>
+~~~
+<h3 class="d">ALMOST DONE, ${esc(nm.split(' ')[0].toUpperCase())}!</h3><p class="mut">One last step — send it to our team on WhatsApp or by email. We reply within a day, Monday to Saturday.</p>
+### app.js R
+${I('chat')} Send on WhatsApp instead</a>
+~~~
+${I('chat')} Send on WhatsApp</a><a class="btn o" href="mailto:support@inkdapper.com?subject=${encodeURIComponent('Ink Dapper · ' + tp + (oid ? ' · ' + oid : ''))}&body=${encodeURIComponent(tm.value.trim() + '\n\n' + nm + ' · ' + $('#te').value.trim())}">${I('mail')} Email instead</a>
+### app.js R
+Send message ${I('send')}
+~~~
+Continue ${I('send')}
+
+######## AI Designer + Custom studio stay on the existing live tools ########
+### app.js R
+  const h = (location.hash || '#home').slice(1);
+  const key = h.startsWith('p-')
+~~~
+  const h = (location.hash || '#home').slice(1);
+  if (h === 'ai' || h === 'custom') { liveStudio(h); return }
+  if (!/^(login|signup|verify|forgot|reset)$/.test(h)) LV.lh = h;
+  const key = h.startsWith('p-')
+
+######## boot: the live layer's start-up code runs last ########
+### app.js R
+applyLogo();
+addEventListener('storage',
+~~~
+@@PARTB@@
+applyLogo();
+addEventListener('storage',
+
+######## slots.js: images chosen in the admin come from /api/section-images ########
+### slots.js R
+    const c = state()[id], src = c && upUrl(c.u);
+~~~
+    const L = (window.INK && window.INK.SI) || {}, lu = L.images && L.images[id], lm = (L.meta && L.meta[id]) || {};
+    if (lu) return { src: lu, x: lm.x ?? 50, y: lm.y ?? 50, alt: lm.alt || s.alt, custom: true, fit: s.crop.fit || 'cover' };
+    const c = null, src = '';
+
+######## index.html ########
+### index.html R
+<title>Ink Dapper — Upgrade</title>
+<script>if(location.hash==='#admin-images')location.replace('admin.html');if(location.hash==='#screens')location.replace('screens.html')</script>
+~~~
+<title>Ink Dapper — Oversized Streetwear Tees | Printed in India</title>
+<meta name="description" content="Ink Dapper oversized tees: acid wash, solid and custom prints, printed in India. Free delivery on prepaid orders, cash on delivery available.">
+<link rel="canonical" href="https://www.inkdapper.com/">
+### index.html R
+<script src="app.js"></script>
+~~~
+<script>window.INK_CFG={build:'@@BUILD@@',rzpKey:'@@RZPKEY@@'}</script>
+<script src="api.js?v=@@BUILD@@"></script>
