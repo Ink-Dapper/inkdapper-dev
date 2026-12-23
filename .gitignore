@@ -39,3 +39,6 @@ node_modules/
 backend/.env
 frontend/node_modules/
 admin/node_modules/
+
+# Android APK served at /downloads/ on the VPS (uploaded, not committed)
+downloads/

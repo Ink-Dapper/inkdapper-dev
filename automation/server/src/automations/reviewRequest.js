@@ -11,7 +11,7 @@ export default {
   impact: 'medium',
   icon: 'Star',
   description:
-    'A few days after delivery, asks happy customers for a review and to tag you on Instagram — more social proof on product pages and free content for your UGC wall.',
+    'A few days after delivery, asks every customer for a review and to tag you on Instagram — more social proof on product pages, free content for your UGC wall, and (with a Google review link set) more Google reviews for your Business Profile.',
   channels: ['whatsapp', 'email'],
   events: ['order.status_changed'],
   schedule: () => ({ everyMinutes: 60 }),
@@ -19,13 +19,15 @@ export default {
     delayDays: 3,
     channelMode: 'whatsapp_else_email',
     whatsappCampaign: '',
+    googleReviewUrl: '',
     incentiveText: 'Post a photo review and tag us on Instagram for a surprise discount on your next order!',
   },
   fields: [
     { key: 'delayDays', label: 'Ask after delivery (days)', type: 'number', min: 1 },
     { key: 'channelMode', label: 'Send via', type: 'select', options: CHANNEL_MODE_OPTIONS },
     { key: 'whatsappCampaign', label: 'AiSensy campaign', type: 'text', help: 'Template vars: {{1}} name, {{2}} product name, {{3}} review link' },
-    { key: 'incentiveText', label: 'Incentive line (email)', type: 'textarea' },
+    { key: 'googleReviewUrl', label: 'Google review link (optional)', type: 'text', help: 'Google Business Profile → "Ask for reviews" → copy the g.page/r/…/review link. Added to the email with no incentive attached, as Google requires.' },
+    { key: 'incentiveText', label: 'Incentive line (email, site/Instagram reviews only)', type: 'textarea' },
   ],
 
   async onEvent(event, { config }) {
@@ -80,7 +82,7 @@ export default {
         email: {
           subject: 'How are you liking {{product}}, {{name}}?',
           heading: 'Loving your new fit?',
-          text: `Hi {{name}},\n\nIt's been a few days since your order arrived. We'd love to know what you think — your review helps other shoppers pick the right size and style.\n\n${config.incentiveText || ''}`,
+          text: `Hi {{name}},\n\nIt's been a few days since your order arrived. We'd love to know what you think — your review helps other shoppers pick the right size and style.\n\n${config.googleReviewUrl ? `Got one more minute? Your honest rating of Ink Dapper on Google helps a small brand get found: ${config.googleReviewUrl}\n\n` : ''}${config.incentiveText || ''}`,
           cta: { label: 'Write a review', url: reviewUrl },
           products: products.slice(0, 3).map((p) => ({ name: p.name, image: firstImage(p), url: `${productUrl(p)}#reviews` })),
         },

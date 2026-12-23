@@ -1,4 +1,5 @@
 import nodemailer from "nodemailer";
+import { escapeHtml } from "../config/security.js";
 import dotenv from "dotenv";
 import { emitAutopilotEvent } from "../services/autopilot.js";
 
@@ -45,16 +46,17 @@ const submitBulkEnquiry = async (req, res) => {
       message: (message || "").toString().slice(0, 2000),
     });
 
+    const e = escapeHtml;
     const html = `
       <h2>New Bulk / Custom Order Enquiry</h2>
       <table style="border-collapse:collapse">
-        <tr><td style="padding:4px 10px"><b>Name</b></td><td style="padding:4px 10px">${name}</td></tr>
-        <tr><td style="padding:4px 10px"><b>Phone</b></td><td style="padding:4px 10px">${phone}</td></tr>
-        <tr><td style="padding:4px 10px"><b>Email</b></td><td style="padding:4px 10px">${email || "-"}</td></tr>
-        <tr><td style="padding:4px 10px"><b>Organization</b></td><td style="padding:4px 10px">${organization || "-"}</td></tr>
+        <tr><td style="padding:4px 10px"><b>Name</b></td><td style="padding:4px 10px">${e(name)}</td></tr>
+        <tr><td style="padding:4px 10px"><b>Phone</b></td><td style="padding:4px 10px">${e(phone)}</td></tr>
+        <tr><td style="padding:4px 10px"><b>Email</b></td><td style="padding:4px 10px">${e(email || "-")}</td></tr>
+        <tr><td style="padding:4px 10px"><b>Organization</b></td><td style="padding:4px 10px">${e(organization || "-")}</td></tr>
         <tr><td style="padding:4px 10px"><b>Quantity</b></td><td style="padding:4px 10px">${safeQuantity}</td></tr>
-        <tr><td style="padding:4px 10px"><b>Product type</b></td><td style="padding:4px 10px">${productType || "-"}</td></tr>
-        <tr><td style="padding:4px 10px"><b>Message</b></td><td style="padding:4px 10px">${(message || "-").toString().slice(0, 2000)}</td></tr>
+        <tr><td style="padding:4px 10px"><b>Product type</b></td><td style="padding:4px 10px">${e(productType || "-")}</td></tr>
+        <tr><td style="padding:4px 10px"><b>Message</b></td><td style="padding:4px 10px">${e((message || "-").toString().slice(0, 2000))}</td></tr>
       </table>
     `;
 
@@ -65,7 +67,7 @@ const submitBulkEnquiry = async (req, res) => {
         from: process.env.EMAIL_USER || "inkdapper@gmail.com",
         to: BULK_INBOX,
         replyTo: email || undefined,
-        subject: `Bulk enquiry: ${safeQuantity} pcs — ${name}`,
+        subject: `Bulk enquiry: ${safeQuantity} pcs — ${String(name).replace(/\s+/g, " ").slice(0, 80)}`,
         html,
       });
     } catch (mailErr) {

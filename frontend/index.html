@@ -65,18 +65,44 @@
     <script type="application/ld+json">
     {
       "@context": "https://schema.org",
-      "@type": "Organization",
-      "name": "Ink Dapper",
-      "url": "https://www.inkdapper.com",
-      "logo": "https://www.inkdapper.com/ink_dapper_logo.svg",
-      "description": "Ink Dapper specializes in oversized t-shirts, acid wash tees, custom oversized clothing, and solid color tees. Redefine your street style today!",
-      "address": {
-        "@type": "PostalAddress",
-        "addressCountry": "IN",
-        "addressRegion": "Tamil Nadu"
-      },
-      "sameAs": [
-        "https://www.inkdapper.com"
+      "@graph": [
+        {
+          "@type": "OnlineStore",
+          "@id": "https://www.inkdapper.com/#organization",
+          "name": "Ink Dapper",
+          "alternateName": "Inkdapper",
+          "url": "https://www.inkdapper.com",
+          "logo": "https://www.inkdapper.com/ink_dapper_logo.svg",
+          "image": "https://www.inkdapper.com/og-image.jpg",
+          "description": "Ink Dapper specializes in oversized t-shirts, acid wash tees, custom oversized clothing, and solid color tees. Redefine your street style today!",
+          "email": "support@inkdapper.com",
+          "telephone": "+91-9994005696",
+          "address": {
+            "@type": "PostalAddress",
+            "addressCountry": "IN",
+            "addressRegion": "Tamil Nadu"
+          },
+          "contactPoint": {
+            "@type": "ContactPoint",
+            "contactType": "customer support",
+            "telephone": "+91-9994005696",
+            "email": "support@inkdapper.com",
+            "areaServed": "IN",
+            "availableLanguage": ["English", "Tamil"]
+          },
+          "sameAs": [
+            "https://www.instagram.com/ink_dapper",
+            "https://www.facebook.com/profile.php?id=61578085829726"
+          ]
+        },
+        {
+          "@type": "WebSite",
+          "@id": "https://www.inkdapper.com/#website",
+          "url": "https://www.inkdapper.com",
+          "name": "Ink Dapper",
+          "publisher": { "@id": "https://www.inkdapper.com/#organization" },
+          "inLanguage": "en-IN"
+        }
       ]
     }
     </script>

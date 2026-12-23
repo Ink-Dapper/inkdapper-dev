@@ -18,6 +18,8 @@ const reviewSchema = new mongoose.Schema({
     reviewSub: {type: String, required: true}
 });
 
+reviewSchema.index({ productId: 1, date: -1 });
+
 const reviewModel = mongoose.models.review || mongoose.model('review', reviewSchema);
 
 export default reviewModel;

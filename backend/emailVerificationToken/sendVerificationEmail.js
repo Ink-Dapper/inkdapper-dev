@@ -4,9 +4,6 @@ import dotenv from "dotenv";
 // Load environment variables from .env file
 dotenv.config();
 
-// Log environment variables to verify they are loaded correctlyyy
-console.log("EMAIL_USER:", process.env.EMAIL_USER);
-console.log("EMAIL_PASS:", process.env.EMAIL_PASS);
 
 export const sendVerificationEmail = async (email, token) => {
   const transporter = nodemailer.createTransport({

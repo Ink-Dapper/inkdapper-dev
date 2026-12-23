@@ -1,68 +1,15 @@
 import OpenAI from "openai";
 
-// Initialize OpenAI client using API key from environment or fallback
-const apiKey = process.env.OPENAI_API_KEY || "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";
-
-console.log("OpenAI API Key Status:", {
-  hasKey: !!apiKey,
-  keyLength: apiKey?.length,
-  keyPrefix: apiKey?.substring(0, 10) + "...",
-  fromEnv: !!process.env.OPENAI_API_KEY,
-});
-
-if (!apiKey || apiKey.length < 20) {
-  console.warn("Warning: OpenAI API key appears to be invalid or missing");
-}
-
-// Initialize OpenAI client with the provided API key
-const openai = new OpenAI({
-  apiKey: apiKey,
-  timeout: 30000, // 30 seconds timeout
-});
-
-console.log("OpenAI client initialized successfully");
+// The key comes ONLY from the environment (backend/.env). Never hard-code keys in source.
+const apiKey = process.env.OPENAI_API_KEY;
+if (!apiKey) console.warn("[chat] OPENAI_API_KEY is not set — AI chat will reply with a fallback message.");
+const openai = apiKey ? new OpenAI({ apiKey, timeout: 30000 }) : null;
 
 // Basic health check for the chat controller
 const chatHealth = async (req, res) => {
-  try {
-    console.log("Health check: Testing OpenAI connection...");
-    // Test OpenAI connection with a simple request
-    const testCompletion = await openai.chat.completions.create({
-      model: "gpt-4o-mini",
-      messages: [{ role: "user", content: "Say 'OK' if you can hear me." }],
-      max_tokens: 10,
-    });
-    
-    console.log("Health check: OpenAI test successful");
-    return res.json({
-      success: true,
-      message: "AI chat endpoint is running",
-      openaiConnected: true,
-      testResponse: testCompletion.choices?.[0]?.message?.content || "No response",
-    });
-  } catch (error) {
-    console.error("Health check OpenAI test failed:", error);
-    console.error("Health check error details:", {
-      message: error.message,
-      status: error.status,
-      code: error.code,
-      response: error.response?.data,
-    });
-    return res.json({
-      success: true,
-      message: "AI chat endpoint is running",
-      openaiConnected: false,
-      error: error.message,
-      errorDetails: process.env.NODE_ENV === 'development' ? {
-        status: error.status,
-        code: error.code,
-        response: error.response?.data,
-      } : undefined,
-    });
-  }
+  res.json({ success: true, message: "AI chat endpoint is running", openaiConfigured: !!openai });
 };
 
-// Main AI chat handler
 const aiChat = async (req, res) => {
   try {
     const { message, history } = req.body || {};
@@ -74,13 +21,9 @@ const aiChat = async (req, res) => {
       });
     }
 
-    console.log("AI Chat Request:", {
-      messageLength: message.length,
-      hasHistory: !!history,
-      apiKeyPresent: !!apiKey,
-      apiKeyLength: apiKey?.length,
-      apiKeyPrefix: apiKey?.substring(0, 7),
-    });
+    if (!openai) {
+      return res.json({ success: true, reply: "Our assistant is resting right now. Please WhatsApp us at +91 99940 05696 and we'll help you quickly.", message: "Our assistant is resting right now. Please WhatsApp us at +91 99940 05696 and we'll help you quickly." });
+    }
 
     // Build conversation context
     const messages = [
@@ -108,8 +51,9 @@ const aiChat = async (req, res) => {
     ];
 
     if (Array.isArray(history)) {
-      history.forEach((item) => {
-        if (item && item.role && item.content) {
+      // Only the last few user/assistant turns; a client can't inject "system" instructions.
+      history.slice(-12).forEach((item) => {
+        if (item && (item.role === "user" || item.role === "assistant") && item.content) {
           messages.push({
             role: item.role,
             content: String(item.content).slice(0, 1000),

@@ -15,8 +15,18 @@ const orderSchema = new mongoose.Schema({
     returnOrderStatus: {type: String, default: 'Order Placed'},
     returnReason: {type: String},
     cancelReason: {type: String},
-    couponCode: {type: String, default: ''}
+    couponCode: {type: String, default: ''},
+    // Server-computed price breakdown (never trusted from the client)
+    pricing: {type: Object},
+    creditUsed: {type: Number, default: 0},
+    razorpayOrderId: {type: String},
+    razorpayPaymentId: {type: String}
 })
+
+orderSchema.index({ userId: 1, date: -1 })
+orderSchema.index({ date: -1 })
+orderSchema.index({ userId: 1, returnOrderStatus: 1 })
+orderSchema.index({ razorpayOrderId: 1 }, { unique: true, sparse: true })
 
 const orderModel = mongoose.models.order || mongoose.model('order', orderSchema)
 

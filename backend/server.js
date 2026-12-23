@@ -21,7 +21,6 @@ import orderRouter from './routes/orderRoute.js'
 import wishlistRouter from './routes/wishlistRoute.js'
 import reviewRouter from './routes/reviewRoute.js'
 import couponRouter from './routes/couponRoute.js'
-import bodyParser from 'body-parser';
 import newsLetterRoute from './routes/newsLetterRoute.js'
 import emailRouter from './routes/emailRoute.js'
 import highlightedProductRouter from './routes/highlightedProductRoute.js'
@@ -32,12 +31,22 @@ import performanceReportRouter from './routes/performanceReportRoute.js'
 import aiRouter from './routes/aiRoute.js'
 import bulkRouter from './routes/bulkRoute.js'
 import sectionImageRouter from './routes/sectionImageRoute.js'
+import seoRouter from './routes/seoRoute.js'
 import path from 'path'
 import { fileURLToPath } from 'url'
 import adminAuth from './middleware/adminAuth.js'
+import sanitize from './middleware/sanitize.js'
+import { limits, aiDailyCap } from './middleware/rateLimit.js'
+import { assertSecurityConfig } from './config/security.js'
+
+// Refuse to start in production with missing / default secrets.
+assertSecurityConfig()
 
 // App config
 const app = express()
+app.disable('x-powered-by')
+// Behind nginx on the same machine: trust its X-Forwarded-For so req.ip is the real client IP.
+app.set('trust proxy', 'loopback')
 const port = process.env.PORT || 4000
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
@@ -108,9 +117,29 @@ const corsOptions = {
 app.use(cors(corsOptions));
 app.options('*', cors(corsOptions));
 
-// Body parsers (single registration each, with size limits)
-app.use(express.json({ limit: '50mb' }));
-app.use(express.urlencoded({ extended: true, limit: '50mb' }));
+// Razorpay webhook needs the exact raw bytes to verify its signature.
+app.use('/api/order/razorpay-webhook', express.raw({ type: '*/*', limit: '1mb' }));
+
+// Body parsers. JSON bodies are small (file uploads use multipart via multer),
+// so a tight limit stops memory-exhaustion attacks.
+app.use(express.json({ limit: '2mb' }));
+app.use(express.urlencoded({ extended: true, limit: '2mb' }));
+
+// Strip MongoDB operators ($ne, $gt …) from all input.
+app.use(sanitize);
+
+// Flood protection for the whole API (per IP, generous for shared mobile IPs).
+app.use('/api', limits.global);
+
+// Stricter limits on sensitive / costly endpoints.
+app.use('/api/ai/generate', limits.aiDesign, aiDailyCap);
+app.use('/api/chat/ai', limits.aiChat);
+app.use('/api/review/post', limits.review);
+app.use('/api/bulk/enquiry', limits.form);
+app.use('/api/newsletter/subscribe', limits.form);
+app.use('/api/email', limits.email);
+app.use('/api/coupon/validate', limits.coupon);
+app.use('/api/performance-report/collect', limits.perf);
 
 // Request logging — method + URL only, dev mode only (headers/body omitted for security)
 if (process.env.NODE_ENV !== 'production') {
@@ -140,6 +169,11 @@ app.use((req, res, next) => {
   res.header('X-Frame-Options', 'DENY');
   res.header('X-XSS-Protection', '1; mode=block');
   res.header('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.header('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  res.header('Cross-Origin-Opener-Policy', 'same-origin');
+  if (req.secure) res.header('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+  // API responses carry personal data: never let shared caches store them.
+  if (req.path.startsWith('/api/') && req.method !== 'GET') res.header('Cache-Control', 'no-store');
   next();
 });
 
@@ -207,6 +241,7 @@ app.use('/api/performance-report', performanceReportRouter)
 app.use('/api/ai', aiRouter)
 app.use('/api/bulk', bulkRouter)
 app.use('/api/section-images', sectionImageRouter)
+app.use('/api/seo', seoRouter)
 
 // Serve robots.txt
 app.get('/robots.txt', (req, res) => {
@@ -253,6 +288,17 @@ if (process.env.NODE_ENV === 'production') {
 app.use((err, req, res, next) => {
   console.error('Global error handler:', err);
   
+  // Malformed / oversized JSON from the client
+  if (err.type === 'entity.too.large') {
+    return res.status(413).json({ success: false, message: 'Request is too large.' });
+  }
+  if (err.type === 'entity.parse.failed') {
+    return res.status(400).json({ success: false, message: 'Invalid request.' });
+  }
+  if (err.message === 'Only image files are allowed' || err.code === 'LIMIT_FILE_SIZE') {
+    return res.status(400).json({ success: false, message: err.code === 'LIMIT_FILE_SIZE' ? 'Image is too large (max 10 MB).' : 'Please upload a PNG, JPG or WebP image.' });
+  }
+
   if (err.message === 'Not allowed by CORS') {
     return res.status(403).json({
       success: false,

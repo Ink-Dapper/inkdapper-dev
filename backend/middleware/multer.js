@@ -8,7 +8,9 @@ const upload = multer({
     fileSize: 10 * 1024 * 1024, // 10 MB per file
   },
   fileFilter: (_req, file, callback) => {
-    if (file.mimetype.startsWith("image/")) {
+    // Raster images only. SVG can carry JavaScript, so it is rejected.
+    const ok = ["image/jpeg", "image/png", "image/webp", "image/gif", "image/avif"].includes(file.mimetype);
+    if (ok) {
       callback(null, true);
     } else {
       callback(new Error("Only image files are allowed"), false);

@@ -1,31 +1,25 @@
 import jwt from "jsonwebtoken";
+import { getJwtSecret, getAdminCreds } from "../config/security.js";
 
-const adminAuth = async (req,res,next) => {
+// Admin tokens carry { role: 'admin', email } and expire. The old format put
+// the admin email + password inside the token (readable by anyone who saw it),
+// so those legacy tokens are no longer accepted: the admin simply logs in again.
+const adminAuth = async (req, res, next) => {
     try {
         const { token } = req.headers
-        
-        if(!token) {
-            return res.status(401).json({success:false, message: "Not Authorized Login Again"})
+        if (!token) {
+            return res.status(401).json({ success: false, message: "Not Authorized Login Again" })
         }
-        
-        // Use default JWT secret if not set in environment
-        const jwtSecret = process.env.JWT_SECRET || 'default_jwt_secret_for_development';
-        const adminEmail = process.env.ADMIN_EMAIL || 'admin@inkdapper.com';
-        const adminPassword = process.env.ADMIN_PASSWORD || 'admin123';
-        
-        const token_decoded = jwt.verify(token, jwtSecret)
-        
-        if (token_decoded !== adminEmail + adminPassword) {
-            return res.status(401).json({success:false, message: "Not Authorized Login Again"})
+        const creds = getAdminCreds()
+        const decoded = jwt.verify(token, getJwtSecret())
+        if (!creds || !decoded || decoded.role !== 'admin' || decoded.email !== creds.email) {
+            return res.status(401).json({ success: false, message: "Not Authorized Login Again" })
         }
-        
-        // Set userId for admin operations (using a special admin ID)
         req.userId = 'admin';
-        
+        req.isAdmin = true;
         next()
     } catch (error) {
-        console.log('Admin auth error:', error)
-        res.status(401).json({success:false,message: error.message})
+        res.status(401).json({ success: false, message: "Session expired. Please login again." })
     }
 }
 

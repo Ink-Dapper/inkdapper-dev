@@ -5,6 +5,7 @@ import { ShopContext } from '../context/ShopContext';
 import { teesCollection } from '../assets/assets';
 import { detectDominantColor, getColorByIndex } from '../utils/colorDetection';
 import ErrorBoundary from './ErrorBoundary';
+import { readAppCache, writeAppCache } from '../utils/nativeApp';
 
 const fallbackSlides = [
   { image: '/src/assets/t-shirts-collection/black.png', color: 'black' },
@@ -33,7 +34,8 @@ const COLOR_LABELS = {
 const Slider = ({ onColorChange }) => {
   const { backendUrl } = useContext(ShopContext);
   const [currentIndex, setCurrentIndex] = useState(0);
-  const [sliderImagesList, setSliderImagesList] = useState([]);
+  // App: start from cached banners (instant hero); website: always [] as before.
+  const [sliderImagesList, setSliderImagesList] = useState(() => readAppCache('banners', []));
   const [isLoading, setIsLoading] = useState(true);
   const [imagesLoaded, setImagesLoaded] = useState({});
   const [isHovered, setIsHovered] = useState(false);
@@ -105,11 +107,13 @@ const Slider = ({ onColorChange }) => {
       const response = await axios.get(backendUrl + '/api/product/banner-list');
       if (response.data.success) {
         setSliderImagesList(response.data.banners.length > 0 ? response.data.banners : fallbackSlides);
+        if (response.data.banners.length > 0) writeAppCache('banners', response.data.banners);
       } else {
         setSliderImagesList(fallbackSlides);
       }
     } catch (_) {
-      setSliderImagesList(fallbackSlides);
+      // Keep cached banners (app, offline); otherwise fall back as before.
+      setSliderImagesList(prev => (prev.length ? prev : fallbackSlides));
     } finally {
       setIsLoading(false);
     }

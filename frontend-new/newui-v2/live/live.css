@@ -1,0 +1,75 @@
+/* ---- live layer ---- */
+.lvspin{display:inline-block;width:16px;height:16px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:spin .7s linear infinite;vertical-align:-3px;margin-right:8px;flex:none}
+.off.so{background:#26262b;color:#f5f2ed}
+.btn.sold{opacity:.55;cursor:not-allowed;pointer-events:none}
+.aerr:empty{display:none}
+/* real reviews: rating sits on the label row so every card keeps the design's height (no uneven rows) */
+.pc-b{grid-template-columns:minmax(0,1fr) auto;column-gap:8px}
+.pc-b>.lab{grid-column:1;grid-row:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pc-b>.pc-rt{grid-column:2;grid-row:1;margin:0;gap:4px;font-size:11.5px;line-height:1;align-self:center;white-space:nowrap}
+.pc-b>.pc-rt .stars i:not(:first-child){display:none}
+.pc-b>.pc-rt .stars i:first-child{--f:100%!important;width:12px;height:12px}
+.pc-b>.nm,.pc-b>.pr{grid-column:1/-1}
+/* shop toolbar: below 380px the sort/filter labels go icon-only so the search box is never crushed (390px+ unchanged) */
+@media (max-width:379px){.sp-tl{display:none}.sp-btn{padding:0 10px}}
+/* store-hours bar labels had no style in the design ("10 AMClosed for today8 PM") */
+.fc-tlb{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;font-size:12px;font-weight:600;color:var(--dim)}
+.fc-tlb em{font-style:normal;font-weight:700;color:var(--ink);text-align:center}
+/* very small phones (320px class) */
+/* order actions (2-up grid) and receipt button: labels must never be clipped on phones */
+@media (max-width:420px){.oact .btn{padding-left:8px;padding-right:8px;gap:6px;font-size:14px}}
+@media (max-width:340px){.sh .chip{font-size:10px;letter-spacing:.04em}.btn{padding-left:10px;padding-right:10px;gap:6px;font-size:14px}.ct-ma .btn{padding-left:8px;padding-right:8px}.oact .btn{font-size:13px}.oact .btn .ico{display:none}}
+/* ---- 2026-12-23 mobile polish (from phone screenshots) ---- */
+/* menu: everything (sign-in, 7 links, app card) fits on a phone screen with the browser bars showing */
+@media (max-height:820px){
+  .mslim{gap:10px;padding-top:12px}
+  .mmain{gap:2px}
+  .mmain a{min-height:54px;padding:6px 10px 6px 6px}
+  .mmain .mi{width:40px;height:40px;border-radius:12px}
+  .mua2 .btn{min-height:44px}
+  .mfoot{padding-top:10px}
+  .mfoot .app{padding-top:8px;padding-bottom:8px}
+  /* signed in: app card + Sign out share one row (wraps back to two rows on narrow phones) */
+  .mfoot{display:flex;flex-wrap:wrap;align-items:stretch}
+  .mfoot .app{flex:1 1 auto;min-width:0;min-height:46px}
+  .mfoot .app small{display:none}
+  .mfoot .app{gap:10px;padding-left:12px;padding-right:12px}.mfoot .app b{font-size:14px;white-space:nowrap}
+  .mfoot .btn{flex:0 0 auto;padding:0 12px;gap:6px;font-size:14px}
+}
+@media (max-height:690px){
+  .mmain a{min-height:46px;padding-top:4px;padding-bottom:4px}
+  .mmain .mi{width:36px;height:36px;border-radius:11px}
+  .mmain .mi .ico{width:18px;height:18px}
+  .mmain small{font-size:12px}
+  .mslim{gap:8px;padding-bottom:calc(14px + env(safe-area-inset-bottom))}
+  .mmain a{min-height:44px}
+  .mu2{padding:8px 12px}
+  .mua2 .btn{min-height:42px}
+}
+@media (max-height:600px){.mmain small{display:none}.mmain a{min-height:40px}.mmain .mi{width:34px;height:34px}.mslim{padding-bottom:calc(8px + env(safe-area-inset-bottom))}}
+/* no dead space between the last section of a page and the footer; tighter footer bottom bar */
+@media (max-width:899px){
+  #view>section:last-child{padding-bottom:28px!important}
+  .ft{margin-top:0;padding-top:40px}
+  .fb{margin-top:28px;padding-top:18px}
+}
+/* footer "VISIT OUR STORE": heading stays on one line, the open/closed pill drops below when there's no room */
+.fsh{flex-wrap:wrap;row-gap:10px}
+.fsh .fh{white-space:nowrap}
+/* floating chat button steps aside at the very bottom (it covered "Back to top") and on form pages */
+body.ftin .chatfab{opacity:0;transform:scale(.6);pointer-events:none}
+.chatfab{transition:opacity .25s,transform .3s var(--e)}
+/* contact "What's it about?": even 2-column tiles on phones instead of 3 small + 2 wide */
+@media (max-width:639px){
+  .ct-tp{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .ct-tp .tp,.ct-tp .tp:nth-child(n+4){grid-column:span 1}
+  .ct-tp .tp:last-child{grid-column:1/-1}
+  .ct-tp .tp-c{grid-template-columns:auto minmax(0,1fr);justify-items:start;align-items:center;align-content:center;column-gap:12px;row-gap:1px;min-height:64px;padding:10px;text-align:left}
+  .ct-tp .tp-i{grid-row:1/3;width:38px;height:38px;margin:0}
+  .ct-tp b{font-size:13.5px}.ct-tp small{font-size:11.5px}
+  .ct-tp b,.ct-tp small{grid-column:2}
+  .ct-tp b{align-self:end}.ct-tp small{align-self:start}
+  .ct-tp .tp-k{display:none}
+}
+@media (max-width:389px){.ct-tp .tp-c{column-gap:9px;padding:9px}.ct-tp .tp-i{width:32px;height:32px;border-radius:11px}.ct-tp .tp-i .ico{width:17px;height:17px}.ct-tp b{font-size:13px;white-space:normal;overflow:visible}}
+@media (max-width:345px){.ct-tp .tp-c{grid-template-columns:minmax(0,1fr);justify-items:center;text-align:center;row-gap:2px;padding:10px 6px}.ct-tp .tp-i{grid-row:auto;margin-bottom:4px}.ct-tp b,.ct-tp small{grid-column:1;align-self:auto}.ct-tp b{white-space:nowrap;overflow:hidden}}

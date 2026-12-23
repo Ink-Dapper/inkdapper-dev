@@ -44,7 +44,10 @@ storageRouter.get('/file', async (req, res) => {
   try {
     const stream = await minioClient.getObject(BUCKET_NAME, key);
     const ext = key.split('.').pop().toLowerCase();
-    res.setHeader('Content-Type', MIME_MAP[ext] || 'image/jpeg');
+    res.setHeader('Content-Type', MIME_MAP[ext] || 'application/octet-stream');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    // Any legacy SVG is shown as an inert image: no scripts, no external loads.
+    if (ext === 'svg') res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; sandbox");
     res.setHeader('Cache-Control', 'public, max-age=86400');
     stream.on('error', (err) => {
       console.error('[storage/file] stream error:', err.message);
