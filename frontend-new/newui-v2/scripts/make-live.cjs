@@ -71,8 +71,12 @@ const sub = { PARTA: inblock.slice(0, cut).trim(), PARTB: inblock.slice(cut).tri
 const files = { 'app.js': read(path.join(DESIGN, 'app.js')), 'index.html': read(path.join(DESIGN, 'index.html')), 'slots.js': read(path.join(DESIGN, 'slots.js')) };
 const patches = parsePatches(read(path.join(LIVE, 'patches.txt')));
 // build id = content hash of everything that ships, so caches bust only when something changed
+// CACHE_EPOCH: bump when a CDN cached a bad response for the current build id (2026-12-11: Cloudflare cached 404-fallback HTML for af81be9a1b)
+const CACHE_EPOCH = '3'; // 3: slots.js logo default was unversioned
+const LIVE_CSS = fs.readFileSync(path.join(LIVE, 'live.css'), 'utf8');
 const h = crypto.createHash('sha1');
-[files['app.js'], files['slots.js'], inblock, read(path.join(LIVE, 'patches.txt')), read(path.join(LIVE, 'api.js')), read(path.join(DESIGN, 'app.css'))].forEach((x) => h.update(x));
+h.update(CACHE_EPOCH);
+[files['app.js'], files['slots.js'], inblock, read(path.join(LIVE, 'patches.txt')), read(path.join(LIVE, 'api.js')), read(path.join(DESIGN, 'app.css')), LIVE_CSS].forEach((x) => h.update(x));
 sub.BUILD = h.digest('hex').slice(0, 10);
 
 for (const p of patches) {
@@ -81,6 +85,7 @@ for (const p of patches) {
 }
 
 // cache-bust the other static assets with the same build id
+for (const f of ['index.html', 'app.js', 'slots.js']) files[f] = files[f].split('img/logo.svg').join('img/logo.svg?v=' + sub.BUILD);
 files['index.html'] = files['index.html'].replace(/(href|src)="(app\.css|data\.js|lqip\.js|slots\.js)"/g, `$1="$2?v=${sub.BUILD}"`);
 
 /* ---------- write dist/ ---------- */
@@ -92,13 +97,7 @@ for (const f of fs.readdirSync(DESIGN)) {
 }
 for (const [f, s] of Object.entries(files)) fs.writeFileSync(path.join(OUT, f), s);
 fs.copyFileSync(path.join(LIVE, 'api.js'), path.join(OUT, 'api.js'));
-fs.appendFileSync(path.join(OUT, 'app.css'), `
-/* ---- live layer ---- */
-.lvspin{display:inline-block;width:16px;height:16px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:spin .7s linear infinite;vertical-align:-3px;margin-right:8px;flex:none}
-.off.so{background:#26262b;color:#f5f2ed}
-.btn.sold{opacity:.55;cursor:not-allowed;pointer-events:none}
-.aerr:empty{display:none}
-`);
+fs.appendFileSync(path.join(OUT, 'app.css'), '\n' + LIVE_CSS);
 
 /* ---------- checks ---------- */
 for (const f of ['app.js', 'slots.js', 'api.js']) {
@@ -110,6 +109,7 @@ if (s0 < 0 || s1 < s0) die('studio section markers moved');
 const app = files['app.js'].slice(0, s0) + files['app.js'].slice(s1);
 const left = ['Preview', 'sample data', 'Orders marked', '2,000+', '10,000+', '10K+', '4.9 ·', 'XXL'].filter((w) => app.includes(w));
 if (left.length) die('placeholder text still present: ' + left.map((w) => w + ' → …' + app.slice(Math.max(0, app.indexOf(w) - 60), app.indexOf(w) + 40).replace(/\n/g, ' ') + '…').join('\n  '));
+for (const f of ['index.html', 'app.js', 'slots.js']) if (/img\/logo\.svg(?!\?v=)/.test(files[f])) die(f + ': unversioned img/logo.svg (Cloudflare caches it)');
 if (!files['index.html'].includes('api.js?v=' + sub.BUILD)) die('index.html does not load api.js');
 
 console.log(`✔ dist built in ${Date.now() - t0} ms · ${patches.length} patches · build ${sub.BUILD}\n  ${OUT}`);

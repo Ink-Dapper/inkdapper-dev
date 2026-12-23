@@ -24,6 +24,10 @@ const userSchema = new mongoose.Schema({
     avatar: { type: String, default: '' },
     resetCode: { type: String },
     resetCodeExpiry: { type: Date },
+    resetAttempts: { type: Number, default: 0 },
+    // Credit points reserved by checkout (moved here by /order/credit-clear) until the order completes
+    creditHold: { type: Number, default: 0 },
+    creditHoldAt: { type: Date },
     savedAddresses: { type: [addressSchema], default: [] },
     // Referral program
     referralCode: { type: String, unique: true, sparse: true },

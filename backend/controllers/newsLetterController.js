@@ -14,7 +14,7 @@ const subscribeToNewsletter = async (req, res) => {
             return res.status(400).json({ success: false, message: 'Email is required' });
         }
 
-        console.log('Processing subscription for:', { name, email, phone, interests, hasToken: !!token });
+        console.log('Processing newsletter subscription', { hasToken: !!token });
 
         // Check if email already exists
         const existingSubscriber = await Newsletter.findOne({ email: email.toLowerCase() });

@@ -4,6 +4,31 @@ import { compression } from "vite-plugin-compression2";
 import { copyFileSync } from 'fs';
 import { resolve } from 'path';
 
+// App build only: re-encode bundled PNG/JPEG images (same pixel size, so
+// layouts and the AI Designer are unaffected) to cut the app's image weight
+// roughly 3x. Palette PNG at quality 90 is visually indistinguishable here.
+function appImageOptimizer() {
+  return {
+    name: 'app-image-optimizer',
+    apply: 'build',
+    async generateBundle(_options, bundle) {
+      const sharp = (await import('sharp')).default;
+      let before = 0, after = 0;
+      for (const asset of Object.values(bundle)) {
+        if (asset.type !== 'asset' || !/\.(png|jpe?g)$/i.test(asset.fileName)) continue;
+        const src = Buffer.from(asset.source);
+        if (src.length < 40 * 1024) continue;
+        const out = /\.png$/i.test(asset.fileName)
+          ? await sharp(src).png({ palette: true, quality: 90, effort: 10, compressionLevel: 9 }).toBuffer()
+          : await sharp(src).jpeg({ quality: 82, mozjpeg: true }).toBuffer();
+        before += src.length;
+        if (out.length < src.length) { asset.source = out; after += out.length; } else { after += src.length; }
+      }
+      if (before) console.log(`[app-image-optimizer] ${(before / 1048576).toFixed(1)} MB -> ${(after / 1048576).toFixed(1)} MB`);
+    },
+  };
+}
+
 // https://vitejs.dev/config/
 // `vite build --mode app` = Capacitor (Android/iOS) build. It skips the
 // .gz/.br copies: they are only for nginx, and Android's asset merger treats
@@ -11,7 +36,7 @@ import { resolve } from 'path';
 export default defineConfig(({ mode }) => ({
   plugins: [
     react(),
-    ...(mode === 'app' ? [] : [
+    ...(mode === 'app' ? [appImageOptimizer()] : [
       compression({
         algorithm: 'gzip',
         exclude: [/\.(br)$/, /\.(gz)$/],
@@ -110,7 +135,9 @@ export default defineConfig(({ mode }) => ({
     emptyOutDir: true,
     cssCodeSplit: true,
     reportCompressedSize: false,
-    target: 'es2015',
+    // The app runs in Android's evergreen Chromium WebView: ship modern JS
+    // (smaller, faster to parse). The website keeps es2015 for old browsers.
+    target: mode === 'app' ? 'es2020' : 'es2015',
     terserOptions: {
       compress: {
         drop_console: false,

@@ -3,12 +3,20 @@ import Review from "../models/reviewModel.js"
 import { emitAutopilotEvent } from "../services/autopilot.js";
 
 //function for  review products
+let reviewCache = { at: 0, body: null, pending: null };
+
 const postProductReview = async (req, res) => {
     try {
-        const { reviewDesc, productId, rating, usersName, reviewSub } = req.body;
+        const clip = (v, n) => String(v ?? '').trim().slice(0, n);
+        const reviewDesc = clip(req.body.reviewDesc, 2000), usersName = clip(req.body.usersName, 60), reviewSub = clip(req.body.reviewSub, 150);
+        const productId = String(req.body.productId ?? '');
+        const rating = Number(req.body.rating);
+        if (!/^[a-f0-9]{24}$/i.test(productId) || !Number.isInteger(rating) || rating < 1 || rating > 5 || !reviewDesc || !usersName || !reviewSub) {
+            return res.status(400).json({ success: false, message: "Please fill in your name, a title, a rating and your review." });
+        }
         const productReview = new Review({ reviewDesc, productId, rating, usersName, reviewSub });
-        console.log(usersName)
         await productReview.save();
+        reviewCache = { at: 0, body: null, pending: null };
         emitAutopilotEvent("review.posted", {
             reviewId: String(productReview._id),
             productId: String(productId),
@@ -28,8 +36,15 @@ const postProductReview = async (req, res) => {
 const getProductReview = async (req,res) => {
 
     try {
-        const products = await Review.find({});
-        res.json({success:true,message:"Products Listed",products})
+        // All reviews are fetched on every product page: serve a pre-serialized copy (refreshed every 30 s or on a new review).
+        if (!reviewCache.body || Date.now() - reviewCache.at > 30000) {
+            if (!reviewCache.pending) reviewCache.pending = Review.find({}).lean().then((products) => {
+                reviewCache = { at: Date.now(), body: JSON.stringify({ success: true, message: "Products Listed", products }), pending: null };
+            }).catch((e) => { reviewCache.pending = null; throw e });
+            await reviewCache.pending;
+        }
+        res.setHeader('Cache-Control', 'public, max-age=30');
+        res.type('application/json').send(reviewCache.body)
     } catch (error) {
         console.log(error)
         res.json({success:false,message:error.message})

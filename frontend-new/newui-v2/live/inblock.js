@@ -254,6 +254,28 @@ async function liveReviewPost(r) {
   return j;
 }
 
+/* ---------- sign-in gate: bag + wishlist need an account (same rule as the old site) ---------- */
+const liveIn = () => !!(S.user && window.INK.tok());
+function liveGate(a) {
+  if (liveIn()) return false;
+  try { sessionStorage.setItem('idp_pend', JSON.stringify(a)) } catch {}
+  S.after = cur && !['login', 'signup', 'verify', 'forgot', 'reset'].includes(cur) ? cur : 'home';
+  closeAll();
+  toast(a.k === 'bag' ? 'Please sign in to add items to your bag' : 'Please sign in to save items to your wishlist', 0, 1);
+  location.hash = 'login';
+  return true;
+}
+function livePendRun() {
+  let a = null;
+  try { a = JSON.parse(sessionStorage.getItem('idp_pend') || 'null'); sessionStorage.removeItem('idp_pend') } catch {}
+  if (!a || !liveIn()) return;
+  if (a.k === 'bag') { const p = byId(a.id); if (p && !p.so) setTimeout(() => addToBag(a.id, a.s, a.q || 1), 400) }
+  if (a.k === 'wish') {
+    const ids = (a.ids || [a.id]).filter((id) => byId(id) && !S.wish.has(id));
+    if (ids.length) { ids.forEach((id) => S.wish.add(id)); persist(); counts('wish'); setTimeout(() => toast(ids.length > 1 ? `${ids.length} styles saved to your wishlist` : 'Saved to wishlist'), 400) }
+  }
+}
+
 /* ---------- auth ---------- */
 async function liveLogin(id, pw) {
   const isPh = /^[6-9]\d{9}$/.test(id.replace(/\s/g, ''));
@@ -384,6 +406,12 @@ function liveFresh() {
 /* ==== BOOT ==== */
 liveReviews();
 if (!window.INK.tok() && S.user) { S.user = null; save('user', null) }
+/* guests can't keep a bag or wishlist: clear anything left from before sign-in was required */
+if (!window.INK.tok() && (S.bag.length || S.wish.size)) { S.bag = []; S.wish = new Set(); save('bag', []); save('wish', []); counts() }
 S.bag = S.bag.filter((l) => l.cx ? false : !!byId(l.id));
 S.wish = new Set([...S.wish].filter((id) => byId(id)));
 if (window.INK.tok()) liveSession(true).then((ok) => { if (ok && ['account', 'orders', 'od', 'bag', 'checkout', 'wishlist'].includes(cur)) route2() });
+/* Style Swipe result for guests: "Sign in to save" keeps the liked styles and saves them after sign-in */
+document.addEventListener('click', (e) => { const a = e.target.closest('[data-swsave]'); if (!a) return; e.preventDefault(); if (liveGate({ k: 'wish', ids: a.dataset.swsave.split(',').filter(Boolean) })) S.after = 'wishlist' });
+/* chat button hides while the footer's bottom bar ("Back to top") is on screen */
+(() => { const fb = $('.fb'); if (fb && 'IntersectionObserver' in window) new IntersectionObserver(([e]) => document.body.classList.toggle('ftin', e.isIntersecting)).observe(fb) })();

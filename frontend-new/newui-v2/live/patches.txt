@@ -246,7 +246,24 @@ sh('MORE TO EXPLORE', 'COMPLETE THE LOOK'
 function addToBag(id, s, q = 1, srcEl) {
 ~~~
 function addToBag(id, s, q = 1, srcEl) {
-  if (byId(id) && byId(id).so) { toast('Sorry, this tee is sold out', 0, 1); return }
+  if (byId(id) && byId(id).so) { toast('Sorry, this tee is sold out', 0, 1); return false }
+  if (liveGate({ k: 'bag', id, s, q })) return false;
+### app.js R
+  const add = (src) => { if (!need()) return false; addToBag(p.id, size, q, src || $('#pimg'));
+~~~
+  const add = (src) => { if (!need()) return false; if (addToBag(p.id, size, q, src || $('#pimg')) === false) return false;
+### app.js R
+  if (w) { e.preventDefault(); const id = w.dataset.wish; const on = !S.wish.has(id);
+~~~
+  if (w) { e.preventDefault(); const id = w.dataset.wish; const on = !S.wish.has(id); if (on && liveGate({ k: 'wish', id })) return;
+### app.js R
+  if (act === 'like' && !was) { S.wish.add(p.id); persist(); counts('wish') }
+~~~
+  if (act === 'like' && !was && liveIn()) { S.wish.add(p.id); persist(); counts('wish') }
+### app.js R
+<div class="sw-saved"><div class="sw-sh"><b>${liked.length} saved to your wishlist</b><a href="#wishlist">View all ${I('arrow')}</a></div>
+~~~
+<div class="sw-saved"><div class="sw-sh">${liveIn() ? `<b>${liked.length} saved to your wishlist</b><a href="#wishlist">View all ${I('arrow')}</a>` : `<b>${liked.length} styles you liked</b><a href="#login" data-swsave="${liked.map((p) => p.id).join(',')}">Sign in to save ${I('arrow')}</a>`}</div>
 ### app.js R
 function quick(id) {
   const p = byId(id);
@@ -369,7 +386,7 @@ function authWire(mode) {
   const v = (id) => $('#' + id).value.trim();
   const sb = (f) => f.querySelector('button[type="submit"]');
   const ferr = (f, msg) => { let x = $('.aerr', f); if (!x) { x = document.createElement('div'); x.className = 'err aerr'; x.setAttribute('role', 'alert'); x.style.cssText = 'text-align:center;margin:2px 0 4px'; sb(f).before(x) } x.textContent = msg || 'Something went wrong. Please try again.' };
-  const finish = (msg) => { acctUI(); counts(); toast(msg); const to = S.after || 'account'; S.after = ''; location.hash = to };
+  const finish = (msg) => { acctUI(); counts(); toast(msg); livePendRun(); const to = S.after || 'account'; S.after = ''; location.hash = to };
   if (mode === 'login') $('#lf').addEventListener('submit', async (e) => {
     e.preventDefault(); const f = e.currentTarget;
     const id = v('le'); const isMail = /^\S+@\S+\.\S+$/.test(id), isPh = /^[6-9]\d{9}$/.test(id.replace(/\s/g, ''));
@@ -631,3 +648,9 @@ addEventListener('storage',
 ~~~
 <script>window.INK_CFG={build:'@@BUILD@@',rzpKey:'@@RZPKEY@@'}</script>
 <script src="api.js?v=@@BUILD@@"></script>
+
+######## 2026-12-23: chat button off the contact + bulk forms (it covered the inputs on phones) ########
+### app.js R
+'swipe', 'ai', 'custom', 'p'].includes(key));
+~~~
+'swipe', 'ai', 'custom', 'p', 'contact', 'bulk'].includes(key));

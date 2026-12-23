@@ -166,10 +166,31 @@ const updateBanner = async (req, res) => {
 };
 
 // function for list products
+// The catalogue is requested on every page load; cache it briefly in memory
+// so hundreds of visitors don't each trigger a full collection scan.
+const PRODUCT_TTL = 30 * 1000;
+let productCache = { at: 0, data: null, body: null, byId: null, pending: null };
+export const invalidateProducts = () => { productCache = { at: 0, data: null, body: null, byId: null, pending: null } };
+const loadProducts = async () => {
+  if (productCache.data && Date.now() - productCache.at <= PRODUCT_TTL) return productCache;
+  if (!productCache.pending) {
+    const c = productCache;
+    c.pending = productModel.find({}).lean().then((d) => {
+      c.data = d; c.at = Date.now();
+      // Serialize once; every visitor gets the same pre-built JSON string.
+      c.body = JSON.stringify({ success: true, message: "Products Listed", products: d });
+      c.byId = new Map(d.map((p) => [String(p._id), p]));
+      return c;
+    }).finally(() => { c.pending = null });
+  }
+  return productCache.pending;
+};
+
 const listProducts = async (_req, res) => {
   try {
-    const products = await productModel.find({});
-    res.json({ success: true, message: "Products Listed", products });
+    const c = await loadProducts();
+    res.setHeader('Cache-Control', 'public, max-age=30');
+    res.type('application/json').send(c.body);
   } catch (error) {
     console.log(error);
     res.json({ success: false, message: error.message });
@@ -216,8 +237,10 @@ const removeMultipleProducts = async (req, res) => {
 // function for single products
 const singleProduct = async (req, res) => {
   try {
-    const { productId } = req.body;
-    const product = await productModel.findById(productId);
+    const productId = String(req.body.productId ?? '');
+    if (!/^[a-f0-9]{24}$/i.test(productId)) return res.json({ success: false, message: "Product not found" });
+    const c = await loadProducts();
+    const product = c.byId.get(productId) || await productModel.findById(productId).lean();
     res.json({ success: true, message: "Product Listed", product });
   } catch (error) {
     console.log(error);

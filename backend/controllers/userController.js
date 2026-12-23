@@ -3,14 +3,17 @@ import orderModel from "../models/orderModel.js";
 import validator from "validator";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
+import crypto from "crypto";
+import { getJwtSecret, getAdminCreds, safeEqual, USER_TOKEN_TTL, ADMIN_TOKEN_TTL } from "../config/security.js";
+import { releaseStaleCredits } from "../services/pricing.js";
+
+// Fields that must never leave the server.
+const PRIVATE = "-password -resetCode -resetCodeExpiry -resetAttempts";
 import nodemailer from 'nodemailer';
 import { uploadFile, deleteFile } from "../services/storageService.js";
 import { emitAutopilotEvent } from "../services/autopilot.js";
 
-const createToken = (id) => {
-  const jwtSecret = process.env.JWT_SECRET || 'default_jwt_secret_for_development';
-  return jwt.sign({ id }, jwtSecret);
-};
+const createToken = (id) => jwt.sign({ id: String(id) }, getJwtSecret(), { expiresIn: USER_TOKEN_TTL });
 
 // Points credited to BOTH the referrer and the new friend once the friend
 // completes their first order. Override with REFERRAL_REWARD_POINTS in .env.
@@ -62,7 +65,7 @@ const rewardReferralIfEligible = async (userId) => {
 // and the reward value. Used by the Profile "Refer & Earn" section.
 const getReferralInfo = async (req, res) => {
   try {
-    const userId = req.body.userId;
+    const userId = req.userId;
     let user = await userModel.findById(userId);
     if (!user) return res.json({ success: false, message: "User not found" });
 
@@ -103,24 +106,24 @@ const sendEmail = (to, subject, text) => {
   return transporter.sendMail(mailOptions);
 };
 
-const generateResetCode = () => {
-  return Math.floor(100000 + Math.random() * 900000).toString(); // Generate a 6-digit code
-};
+const generateResetCode = () => crypto.randomInt(100000, 1000000).toString(); // 6-digit, cryptographically random
 
 // Route for user login
 const loginUser = async (req, res) => {
   try {
     const { emailOrPhone, password } = req.body;
 
-    if (!emailOrPhone) {
-      return res.json({ success: false, message: "Email or phone is required" });
+    if (!emailOrPhone || typeof emailOrPhone !== 'string' || typeof password !== 'string') {
+      return res.json({ success: false, message: "Email or phone and password are required" });
     }
 
     // Check if the input is an email or phone number
-    const isEmail = validator.isEmail(emailOrPhone);
+    const id = emailOrPhone.trim();
+    const isEmail = validator.isEmail(id);
+    const phoneNum = Number(id.replace(/\D/g, '').slice(-10));
     const user = isEmail
-      ? await userModel.findOne({ email: emailOrPhone })
-      : await userModel.findOne({ phone: emailOrPhone });
+      ? await userModel.findOne({ email: id })
+      : (phoneNum > 0 ? await userModel.findOne({ phone: phoneNum }) : null);
 
     if (!user) {
       return res.json({ success: false, message: "User doesn't exist" });
@@ -154,7 +157,8 @@ const loginUser = async (req, res) => {
 const profileUser = async (req, res) => {
   try {
     const userId = req.userId;
-    const users = await userModel.findById(userId);
+    await releaseStaleCredits(userId).catch(() => {});
+    const users = await userModel.findById(userId).select(PRIVATE).lean();
     
     if (!users) {
       return res.status(404).json({ success: false, message: "User not found" });
@@ -172,11 +176,19 @@ const registerUser = async (req, res) => {
   try {
     const { name, email, phone, password } = req.body;
 
+    if (typeof name !== 'string' || !name.trim() || name.length > 80) {
+      return res.json({ success: false, message: "Please enter your name" });
+    }
+    // Accepts "9876543210", "+91 98765 43210", "09876543210"
+    const phone10 = String(phone ?? '').replace(/\D/g, '').replace(/^(91|0)(?=\d{10}$)/, '');
+    if (!/^\d{10}$/.test(phone10)) {
+      return res.json({ success: false, message: "Please enter a valid 10-digit mobile number" });
+    }
     // Validating email format & strong password first (fast checks before DB)
-    if (!validator.isEmail(email)) {
+    if (typeof email !== 'string' || !validator.isEmail(email)) {
       return res.json({ success: false, message: "Please enter a valid email" });
     }
-    if (password.length < 8) {
+    if (typeof password !== 'string' || password.length < 8 || password.length > 128) {
       return res.json({ success: false, message: "Please enter a strong password" });
     }
 
@@ -186,7 +198,7 @@ const registerUser = async (req, res) => {
       return res.json({ success: false, message: "Email is already registered" });
     }
 
-    const existingPhone = await userModel.findOne({ phone });
+    const existingPhone = await userModel.findOne({ phone: Number(phone10) });
     if (existingPhone) {
       return res.json({ success: false, message: "Phone number is already registered" });
     }
@@ -208,9 +220,9 @@ const registerUser = async (req, res) => {
     }
 
     const newUser = new userModel({
-      name,
+      name: name.trim(),
       email,
-      phone,
+      phone: Number(phone10),
       password: hashedPassword,
       referralCode,
       referredBy,
@@ -238,16 +250,12 @@ const adminLogin = async (req, res) => {
   try {
     const { email, password } = req.body;
 
-    // Use default values if environment variables are not set
-    const adminEmail = process.env.ADMIN_EMAIL || 'admin@inkdapper.com';
-    const adminPassword = process.env.ADMIN_PASSWORD || 'admin123';
-    const jwtSecret = process.env.JWT_SECRET || 'default_jwt_secret_for_development';
+    const creds = getAdminCreds();
+    if (!creds) return res.json({ success: false, message: "Admin login is not configured" });
 
-    if (
-      email === adminEmail &&
-      password === adminPassword
-    ) {
-      const token = jwt.sign(email + password, jwtSecret);
+    if (safeEqual(email, creds.email) && safeEqual(password, creds.password)) {
+      // Token carries only the role + email (never the password) and expires.
+      const token = jwt.sign({ role: 'admin', email: creds.email }, getJwtSecret(), { expiresIn: ADMIN_TOKEN_TTL });
       res.json({ success: true, token });
     } else {
       res.json({ success: false, message: "Invalid Credentials" });
@@ -260,8 +268,9 @@ const adminLogin = async (req, res) => {
 
 const checkPhone = async (req, res) => {
   try {
-    const { phone } = req.body;
-    const existingUser = await userModel.findOne({ phone });
+    const phone = Number(String(req.body.phone ?? '').replace(/\D/g, '').slice(-10));
+    if (!phone) return res.json({ success: false, message: "Please enter a valid phone number" });
+    const existingUser = await userModel.exists({ phone });
     if (existingUser) {
       return res.json({ success: false, message: "Phone number is already registered" });
     }
@@ -275,41 +284,33 @@ const checkPhone = async (req, res) => {
 // Route for user list
 const usersList = async (req, res) => {
   try {
-    const userData = await userModel.find({});
-    const userIds = userData.map(user => user._id);
-
-    const counts = await Promise.all(userIds.map(async userId => {
-      const count = await orderModel.countDocuments({ userId, returnOrderStatus: 'Return Confirmed' });
-      return { userId, count };
+    // One aggregate query instead of 2 queries per user; secrets are never returned.
+    const [userData, counts] = await Promise.all([
+      userModel.find({}).select(PRIVATE).lean(),
+      orderModel.aggregate([
+        { $match: { returnOrderStatus: { $in: ['Return Confirmed', 'Cancel Confirmed'] } } },
+        { $group: { _id: { u: '$userId', s: '$returnOrderStatus' }, n: { $sum: 1 } } },
+      ]),
+    ]);
+    const ret = new Map(), can = new Map();
+    for (const c of counts) (c._id.s === 'Return Confirmed' ? ret : can).set(String(c._id.u), c.n);
+    const mergedData = userData.map((user) => ({
+      ...user,
+      returnOrderCount: ret.get(String(user._id)) || 0,
+      cancelOrderCount: can.get(String(user._id)) || 0,
     }));
-
-    const countsOne = await Promise.all(userIds.map(async userId => {
-      const countCancel = await orderModel.countDocuments({ userId, returnOrderStatus: "Cancel Confirmed" });
-      return { userId, countCancel };
-    }));
-
-    // Merge userData and counts
-    const mergedData = userData.map(user => {
-      const countData = counts.find(count => count.userId.equals(user._id));
-      const countDataOne = countsOne.find(countCancel => countCancel.userId.equals(user._id));
-      return {
-        ...user._doc,
-        returnOrderCount: countData ? countData.count : 0,
-        cancelOrderCount: countDataOne ? countDataOne.countCancel : 0
-      };
-    });
-
     res.json({ success: true, message: "Users Listed", userList: mergedData });
   } catch (error) {
     console.log(error);
-    res.json({ success: false, message: error.message });
+    res.json({ success: false, message: "Could not load users" });
   }
 };
 
 const sendResetCode = async (req, res) => {
-  const { email } = req.body;
+  const email = typeof req.body.email === 'string' ? req.body.email.trim() : '';
 
   try {
+    if (!validator.isEmail(email)) return res.json({ success: false, message: 'Please enter a valid email' });
     const user = await userModel.findOne({ email });
     if (!user) {
       return res.json({ success: false, message: "User doesn't exist" });
@@ -320,6 +321,7 @@ const sendResetCode = async (req, res) => {
 
     user.resetCode = resetCode;
     user.resetCodeExpiry = resetCodeExpiry;
+    user.resetAttempts = 0;
     await user.save();
 
     await sendEmail(email, 'Password Reset Code', `Your password reset code is ${resetCode}`);
@@ -332,35 +334,41 @@ const sendResetCode = async (req, res) => {
 };
 
 const resetPassword = async (req, res) => {
-  const { email, code, newPassword } = req.body;
+  const email = typeof req.body.email === 'string' ? req.body.email.trim() : '';
+  const code = String(req.body.code ?? '').trim();
+  const newPassword = req.body.newPassword;
 
   try {
-    const user = await userModel.findOne({ email });
-    if (!user) {
-      return res.json({ success: false, message: "User doesn't exist" });
+    if (typeof newPassword !== 'string' || newPassword.length < 8 || newPassword.length > 128) {
+      return res.json({ success: false, message: 'Password must be at least 8 characters' });
     }
-
-    console.log(`Stored reset code: ${user.resetCode}`);
-    console.log(`Provided reset code: ${code}`);
-    console.log(`Current time: ${Date.now()}`);
-    console.log(`Reset code expiry time: ${user.resetCodeExpiry}`);
-
-    if (user.resetCode !== code || user.resetCodeExpiry < Date.now()) {
+    const user = email ? await userModel.findOne({ email }) : null;
+    if (!user || !user.resetCode) {
+      return res.json({ success: false, message: 'Invalid or expired reset code' });
+    }
+    // 5 wrong guesses burn the code, so a 6-digit code can't be brute-forced.
+    if ((user.resetAttempts || 0) >= 5 || !user.resetCodeExpiry || user.resetCodeExpiry < Date.now()) {
+      user.resetCode = undefined; user.resetCodeExpiry = undefined; user.resetAttempts = 0;
+      await user.save();
+      return res.json({ success: false, message: 'This code has expired. Please request a new one.' });
+    }
+    if (!safeEqual(user.resetCode, code)) {
+      user.resetAttempts = (user.resetAttempts || 0) + 1;
+      await user.save();
       return res.json({ success: false, message: 'Invalid or expired reset code' });
     }
 
     const salt = await bcrypt.genSalt(10);
-    const hashedPassword = await bcrypt.hash(newPassword, salt);
-
-    user.password = hashedPassword;
+    user.password = await bcrypt.hash(newPassword, salt);
     user.resetCode = undefined;
     user.resetCodeExpiry = undefined;
+    user.resetAttempts = 0;
     await user.save();
 
     res.json({ success: true, message: 'Password has been reset.' });
   } catch (error) {
     console.log(error);
-    res.json({ success: false, message: error.message });
+    res.json({ success: false, message: 'Could not reset the password. Please try again.' });
   }
 };
 
@@ -379,8 +387,11 @@ const updateProfile = async (req, res) => {
       return res.status(404).json({ success: false, message: 'User not found' });
     }
 
-    const updates = { name: name.trim() };
-    if (phone) updates.phone = phone;
+    const updates = { name: String(name).trim().slice(0, 80) };
+    if (phone) {
+      if (!/^\d{10}$/.test(String(phone))) return res.json({ success: false, message: 'Please enter a valid 10-digit mobile number' });
+      updates.phone = Number(phone);
+    }
 
     // If a new avatar file was uploaded, push it to MinIO and delete the old one
     if (req.file) {
@@ -396,7 +407,7 @@ const updateProfile = async (req, res) => {
       updates.avatar = avatarUrl;
     }
 
-    const updatedUser = await userModel.findByIdAndUpdate(userId, updates, { new: true });
+    const updatedUser = await userModel.findByIdAndUpdate(userId, updates, { new: true }).select(PRIVATE);
 
     res.json({ success: true, message: 'Profile updated', user: updatedUser });
   } catch (error) {

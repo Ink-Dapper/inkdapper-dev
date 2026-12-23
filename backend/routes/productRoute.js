@@ -12,6 +12,7 @@ import {
   updateBanner,
   toggleSoldout,
   getProducts,
+  invalidateProducts,
 } from "../controllers/productController.js";
 import upload from "../middleware/multer.js";
 import adminAuth from "../middleware/adminAuth.js";
@@ -19,6 +20,12 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 
 const productRouter = express.Router();
+
+// Any admin change to products/banners clears the cached catalogue once it completes.
+productRouter.use((req, res, next) => {
+  if (req.method !== 'GET' && req.path !== '/single') res.on('finish', invalidateProducts);
+  next();
+});
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 

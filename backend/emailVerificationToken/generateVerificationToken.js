@@ -1,6 +1,4 @@
 import crypto from 'crypto';
 
-export const generateVerificationToken = () => {
-  const otp = Math.floor(100000 + Math.random() * 900000); // Generates a 6-digit number
-  return otp.toString();
-};
+// 6-digit OTP from a cryptographically secure source (Math.random is guessable).
+export const generateVerificationToken = () => String(crypto.randomInt(100000, 1000000));

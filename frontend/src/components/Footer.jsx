@@ -2,6 +2,7 @@
 import { assets } from '../assets/assets'
 import { Link, useLocation } from 'react-router-dom'
 import { ShopContext } from '../context/ShopContext'
+import { APK_URL, isInsideApp } from '../utils/appDownload'
 
 const QUICK_LINKS = [
   { label: 'Home', to: '/' },
@@ -235,6 +236,22 @@ const Footer = () => {
                   </a>
                 ))}
               </div>
+              {/* Android app download (website only, hidden inside the app) */}
+              {!isInsideApp() && (
+                <a
+                  href={APK_URL}
+                  download
+                  className="mt-5 inline-flex items-center gap-3 bg-white/5 border border-white/10 hover:border-orange-500/40 hover:bg-orange-500/10 rounded-xl px-4 py-2.5 transition-colors duration-200 group"
+                >
+                  <svg className="w-6 h-6 text-orange-400 flex-shrink-0" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M17.6 9.48l1.84-3.18a.5.5 0 10-.87-.5l-1.86 3.22A11.46 11.46 0 0012 8.1c-1.68 0-3.27.33-4.71.92L5.43 5.8a.5.5 0 10-.87.5L6.4 9.48A10.78 10.78 0 001 18h22a10.78 10.78 0 00-5.4-8.52zM7 15.25a1.25 1.25 0 110-2.5 1.25 1.25 0 010 2.5zm10 0a1.25 1.25 0 110-2.5 1.25 1.25 0 010 2.5z" />
+                  </svg>
+                  <span className="flex flex-col leading-tight">
+                    <span className="text-[10px] uppercase tracking-widest text-slate-400">Get it for Android</span>
+                    <span className="text-sm font-semibold text-slate-100 group-hover:text-orange-400 transition-colors duration-200">Download the App</span>
+                  </span>
+                </a>
+              )}
             </div>
 
             {/* â”€â”€ Col 2: Quick Links â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}

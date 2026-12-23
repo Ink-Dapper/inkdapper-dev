@@ -237,7 +237,7 @@ const updateCustom = async (req, res) => {
 const getUserCart = async (req, res) => {
   try {
     const userId = req.userId;
-    const userData = await userModel.findById(userId);
+    const userData = await userModel.findById(userId).select('cartData').lean();
     
     if (!userData) {
       return res.status(404).json({ success: false, message: "User not found" });

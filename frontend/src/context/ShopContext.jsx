@@ -6,6 +6,7 @@ import { toast } from "react-toastify";
 import SkeletonLoader from "../components/SkeletonLoader";
 import { Flip } from 'react-toastify';
 import { redirectToLogin } from "../utils/authRedirect";
+import { readAppCache, writeAppCache } from "../utils/nativeApp";
 
 export const ShopContext = createContext(null)
 
@@ -23,7 +24,9 @@ const ShopContextProvider = (props) => {
   const [cartItems, setCartItems] = useState({});
   // Initialize wishlist as empty - will be loaded from database
   const [wishlist, setWishlist] = useState({});
-  const [products, setProducts] = useState([])
+  // In the mobile app, start from the last cached catalogue (instant paint);
+  // on the website readAppCache always returns [] so nothing changes.
+  const [products, setProducts] = useState(() => readAppCache('products', []))
   const [token, setToken] = useState(() => {
     try {
       return localStorage.getItem('token') || '';
@@ -236,12 +239,16 @@ const ShopContextProvider = (props) => {
       const response = await apiInstance.get('/product/list')
       if (response.data.success) {
         setProducts(response.data.products)
+        writeAppCache('products', response.data.products)
       } else {
         toast.error(response.data.message)
       }
     } catch (error) {
       console.log(error)
-      toast.error(error.message)
+      // App opened offline with a cached catalogue: no error toast needed.
+      if (!readAppCache('products', []).length) {
+        toast.error(error.message)
+      }
     }
   }
 
